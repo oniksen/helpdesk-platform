@@ -12,7 +12,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import domain.model.TaskDetails
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -34,7 +34,7 @@ class TaskDetailsRepositoryTest {
     }
 
     @Test
-    fun `requests task details by id in path`() = runBlocking {
+    fun `requests task details by id in path`() = runTest {
         val engine = MockEngine { respond(DETAILS_JSON, headers = JSON_HEADERS) }
         val repository = TasksRepositoryImpl(FakeKtorClient(engine))
 
@@ -48,7 +48,7 @@ class TaskDetailsRepositoryTest {
     }
 
     @Test
-    fun `maps successful detail response into domain model`() = runBlocking {
+    fun `maps successful detail response into domain model`() = runTest {
         val engine = MockEngine { respond(DETAILS_JSON, headers = JSON_HEADERS) }
         val repository = TasksRepositoryImpl(FakeKtorClient(engine))
 
@@ -62,7 +62,7 @@ class TaskDetailsRepositoryTest {
     }
 
     @Test
-    fun `returns server error for unknown task`() = runBlocking {
+    fun `returns server error for unknown task`() = runTest {
         val engine = MockEngine {
             respond("""{"message":"unknown_task"}""", HttpStatusCode.BadRequest, JSON_HEADERS)
         }

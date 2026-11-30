@@ -2,13 +2,16 @@ package data.repository
 
 import KtorClient
 import NetworkResult
+import data.dto.TaskDetailsDto
 import data.dto.TasksPageDto
 import data.mapper.toDomain
 import data.mapper.toDto
 import domain.model.Filters
 import domain.model.Sort
+import domain.model.TaskDetails
 import domain.model.TasksPage
 import io.ktor.client.call.*
+import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.*
 import io.ktor.http.*
 import safeNetworkCall
@@ -43,6 +46,20 @@ internal class TasksRepositoryImpl(
                     }
                 }
             }.body<TasksPageDto>().toDomain()
+        }
+    }
+
+    override suspend fun loadTaskDetails(taskId: Int): NetworkResult<TaskDetails> {
+        return safeNetworkCall {
+            httpClient.get {
+                expectSuccess = true
+                method = HttpMethod.Get
+                url {
+                    protocol = URLProtocol.HTTPS
+                    host = "helpdesk.lpmti.ru"
+                    path("help-desk", "v3", "tasks", taskId.toString())
+                }
+            }.body<TaskDetailsDto>().toDomain()
         }
     }
 }

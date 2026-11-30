@@ -35,6 +35,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.bundles.composeUiTest)
+            implementation(libs.ktor.client.mock)
         }
         jvmTest.dependencies {
             // Desktop-рантайм нужен для запуска Compose UI-тестов на JVM.

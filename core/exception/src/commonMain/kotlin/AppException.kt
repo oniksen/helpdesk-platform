@@ -128,6 +128,13 @@ sealed class AppException(
             userMessageId: Int? = null,
             cause: Throwable? = null
         ) : LoginError(message, userMessageId, cause)
+
+        /** Сервер отклонил сохранённую сессию: токен просрочен или доступ запрещён. */
+        class SessionExpiredException(
+            message: String? = "Срок действия сессии истёк",
+            userMessageId: Int? = null,
+            cause: Throwable? = null
+        ) : LoginError(message, userMessageId, cause)
     }
 
     class Unknown(cause: Throwable?) : AppException(message = cause?.message, cause = cause)

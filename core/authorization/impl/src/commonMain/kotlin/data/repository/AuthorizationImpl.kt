@@ -1,5 +1,7 @@
 package data.repository
 
+import AppException
+import AppException.LoginError.SessionExpiredException
 import AuthResponse
 import Authorization
 import KtorClient
@@ -16,6 +18,7 @@ import io.ktor.client.call.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import user.UserData
 
@@ -59,6 +62,10 @@ class AuthorizationImpl(
     override suspend fun fetchUserData(email: String): UserData {
         val authUserData = baseClient
             .get("https://helpdesk.lpmti.ru/help-desk/v2/users?email=$email&api_key=helpdesk")
+
+        if (authUserData.status == HttpStatusCode.Unauthorized ||
+            authUserData.status == HttpStatusCode.Forbidden
+        ) throw SessionExpiredException()
 
         if (!authUserData.status.isSuccess())
             error(authUserData.bodyAsText().ifBlank { "Неизвестный ответ" })
@@ -121,14 +128,25 @@ class AuthorizationImpl(
         authData = restoredAuthData
         autoLogin = autoLoginFromState
 
-        val restoredUserData = runCatching { fetchUserData(email) }.getOrNull()
-        if (restoredUserData == null) {
-            clearFailedSession()
-            return false
-        }
+        val restoredUserData = fetchRestoredUserData(email) ?: return false
 
         userData = restoredUserData
         return true
+    }
+
+    /**
+     * Отказ авторизации очищает сессию, остальные ошибки сохраняют её для следующей попытки.
+     * Отмена восстановления пробрасывается вызывающей стороне.
+     */
+    private suspend fun fetchRestoredUserData(email: String): UserData? {
+        val result = runCatching { fetchUserData(email) }
+        val failure = result.exceptionOrNull()
+        if (failure is CancellationException) throw failure
+        if (failure is SessionExpiredException) {
+            clearFailedSession()
+            return null
+        }
+        return result.getOrNull()
     }
 
     override fun clearAuthState() {

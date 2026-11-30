@@ -15,6 +15,8 @@ inline fun <T> safeNetworkCall(block: () -> T): NetworkResult<T> {
         NetworkResult.Error(AppException.Network.ServerError(e.response.status.value, e.message))
     } catch (e: IOException) {
         NetworkResult.Error(AppException.Network.NoInternet())
+    } catch (e: AppException) {
+        NetworkResult.Error(e)
     } catch (e: Throwable) {
         NetworkResult.Error(AppException.Unknown(e))
     }

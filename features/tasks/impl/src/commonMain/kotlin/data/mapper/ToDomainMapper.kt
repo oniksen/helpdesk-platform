@@ -1,21 +1,8 @@
 package data.mapper
 
-import data.dto.PaginationDto
-import data.dto.TaskDataDto
-import data.dto.TaskDetailsDto
-import data.dto.TaskHistoryItemDto
-import data.dto.TaskRejectDto
-import data.dto.TaskReopenDto
-import data.dto.TaskReworkDto
-import data.dto.StatusesDto
-import data.dto.TasksPageDto
-import domain.model.Pagination
-import domain.model.Statuses
-import domain.model.TaskCounters
-import domain.model.TaskData
-import domain.model.TaskDetails
-import domain.model.TaskHistoryItem
-import domain.model.TasksPage
+import AppException.ValidationError.MappingFailed
+import data.dto.*
+import domain.model.*
 
 internal fun TasksPageDto.toDomain(): TasksPage {
     return TasksPage(
@@ -31,7 +18,10 @@ private fun TaskDataDto.toDomain(): TaskData = TaskData(
     contacts = this.contactsDto?.filterNotNull() ?: emptyList(),
     dateCreate = this.dateCreateDto,
     description = this.descriptionDto ?: "Не указано",
-    id = this.idDto?.toInt() ?: error("Не указан ID задачи"),
+    id = this.idDto?.toInt() ?: throw MappingFailed(
+        field = "TaskDataDto.id",
+        message = "Не указан ID задачи"
+    ),
     initiator = this.initiatorDto ?: "Не указан инициатор",
     reopenCount = this.reopenCountDto ?: 0,
     serviceId = this.serviceIdDto ?: "Не указан ID сервиса",
@@ -56,7 +46,10 @@ private fun PaginationDto?.toDomain(): Pagination = Pagination(
 )
 
 internal fun TaskDetailsDto.toDomain(): TaskDetails = TaskDetails(
-    id = this.idDto ?: error("Не указан ID задачи"),
+    id = this.idDto ?: throw MappingFailed(
+        field = "TaskDetailsDto.id",
+        message = "Не указан ID задачи"
+    ),
     title = this.titleDto ?: "Не указано",
     description = this.descriptionDto ?: "Не указано",
     dateCreate = this.dateCreateDto,

@@ -36,7 +36,7 @@ internal class TasksRepositoryImpl(
                 method = HttpMethod.Get
                 url {
                     protocol = URLProtocol.HTTPS
-                    host = "helpdesk.lpmti.ru"
+                    host = KtorClient.DEFAULT_BASE_URL
                     path("help-desk", "v3", "tasks", "listing")
                     parameters.apply {
                         append("page_size", pageSize.toString())
@@ -56,7 +56,7 @@ internal class TasksRepositoryImpl(
                 method = HttpMethod.Get
                 url {
                     protocol = URLProtocol.HTTPS
-                    host = "helpdesk.lpmti.ru"
+                    host = KtorClient.DEFAULT_BASE_URL
                     path("help-desk", "v3", "tasks", taskId.toString())
                 }
             }.body<TaskDetailsDto>().toDomain()

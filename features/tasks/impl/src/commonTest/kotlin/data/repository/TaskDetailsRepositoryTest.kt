@@ -82,6 +82,21 @@ class TaskDetailsRepositoryTest {
         )
     }
 
+    @Test
+    fun `returns mapping error for detail response without id`() = runTest {
+        val engine = MockEngine { respond("""{"title":"Без ID"}""", headers = JSON_HEADERS) }
+        val repository = TasksRepositoryImpl(FakeKtorClient(engine))
+
+        val result = repository.loadTaskDetails(9999)
+
+        check(result is NetworkResult.Error) { "Ожидалась ошибка для ответа без id: $result" }
+        val exception = result.exception
+        check(exception is AppException.ValidationError.MappingFailed) {
+            "Неверный тип ошибки для ответа без id: $exception"
+        }
+        assertEquals("TaskDetailsDto.id", exception.field, "Неверное поле ошибки: $exception")
+    }
+
     private companion object {
         val JSON_HEADERS = headersOf("Content-Type" to listOf("application/json"))
 

@@ -1,5 +1,6 @@
 package data.mapper
 
+import AppException.ValidationError.MappingFailed
 import data.dto.StatusesDto
 import data.dto.TaskDetailsDto
 import data.dto.TaskHistoryItemDto
@@ -148,8 +149,10 @@ class TaskDetailsMapperTest {
     fun `rejects details without id`() {
         val dto = TaskDetailsDto(titleDto = "Без ID")
 
-        assertFailsWith<IllegalStateException>("Ожидалась ошибка для деталей без ID: $dto") {
+        val exception = assertFailsWith<MappingFailed>("Ожидалась ошибка для деталей без ID: $dto") {
             dto.toDomain()
         }
+        assertEquals("TaskDetailsDto.id", exception.field, "Неверное поле ошибки для $dto")
+        assertEquals("Не указан ID задачи", exception.message, "Неверное сообщение ошибки для $dto")
     }
 }

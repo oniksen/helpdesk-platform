@@ -2,11 +2,19 @@ package data.mapper
 
 import data.dto.PaginationDto
 import data.dto.TaskDataDto
+import data.dto.TaskDetailsDto
+import data.dto.TaskHistoryItemDto
+import data.dto.TaskRejectDto
+import data.dto.TaskReopenDto
+import data.dto.TaskReworkDto
 import data.dto.StatusesDto
 import data.dto.TasksPageDto
 import domain.model.Pagination
 import domain.model.Statuses
+import domain.model.TaskCounters
 import domain.model.TaskData
+import domain.model.TaskDetails
+import domain.model.TaskHistoryItem
 import domain.model.TasksPage
 
 internal fun TasksPageDto.toDomain(): TasksPage {
@@ -45,4 +53,48 @@ private fun PaginationDto?.toDomain(): Pagination = Pagination(
     pageSize = this?.pageSizeDto ?: -1,
     totalItems = this?.totalItemsDto ?: -1,
     totalPages = this?.totalPagesDto ?: -1,
+)
+
+internal fun TaskDetailsDto.toDomain(): TaskDetails = TaskDetails(
+    id = this.idDto ?: error("Не указан ID задачи"),
+    title = this.titleDto ?: "Не указано",
+    description = this.descriptionDto ?: "Не указано",
+    dateCreate = this.dateCreateDto,
+    dateClose = this.dateCloseDto,
+    serviceId = this.serviceIdDto ?: 0,
+    initiator = this.initiatorDto ?: "Не указан инициатор",
+    contacts = this.contactsDto?.filterNotNull() ?: emptyList(),
+    building = this.buildingDto,
+    floor = this.floorDto,
+    room = this.roomDto,
+    status = this.statusDto,
+    commercial = this.commercialDto ?: false,
+    category = this.categoryDto ?: "CURRENT",
+    statuses = this.statusesDto.toDomain(),
+    history = this.historyDto?.mapNotNull { it?.toDomain() } ?: emptyList(),
+    reopen = this.reopenDto.toDomain(),
+    rework = this.reworkDto.toDomain(),
+    reject = this.rejectDto.toDomain(),
+)
+
+private fun TaskHistoryItemDto.toDomain(): TaskHistoryItem = TaskHistoryItem(
+    userId = this.userIdDto,
+    assigned = this.assignedDto?.filterNotNull() ?: emptyList(),
+    inProgress = this.inProgressDto?.filterNotNull() ?: emptyList(),
+    completed = this.completedDto?.filterNotNull() ?: emptyList(),
+)
+
+private fun TaskReopenDto?.toDomain(): TaskCounters = TaskCounters(
+    count = this?.countDto ?: 0,
+    history = this?.historyDto?.filterNotNull() ?: emptyList(),
+)
+
+private fun TaskReworkDto?.toDomain(): TaskCounters = TaskCounters(
+    count = this?.countDto ?: 0,
+    history = this?.historyDto?.filterNotNull() ?: emptyList(),
+)
+
+private fun TaskRejectDto?.toDomain(): TaskCounters = TaskCounters(
+    count = this?.countDto ?: 0,
+    history = this?.historyDto?.filterNotNull() ?: emptyList(),
 )

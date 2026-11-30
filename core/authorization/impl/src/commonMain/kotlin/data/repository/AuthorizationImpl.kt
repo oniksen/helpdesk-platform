@@ -1,5 +1,7 @@
 package data.repository
 
+import AppException
+import AppException.LoginError.SessionExpiredException
 import AuthResponse
 import Authorization
 import KtorClient

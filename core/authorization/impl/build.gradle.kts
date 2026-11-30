@@ -20,5 +20,12 @@ kotlin {
             implementation(libs.bundles.ktorJs)
             implementation(libs.wrappers.browser)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
+        jvmTest.dependencies {
+            implementation(libs.junit)
+            implementation(libs.ktor.client.mock)
+        }
     }
 }

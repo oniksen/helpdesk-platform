@@ -6,7 +6,7 @@ import java.security.MessageDigest
 import javax.xml.parsers.DocumentBuilderFactory
 
 val webVersion = WebVersion(1, 3, 0, AppVersion.Stage.Alpha, 8)
-val jvmVersion = JVMVersion(1, 1, 0, AppVersion.Stage.Alpha, 3)
+val jvmVersion = JVMVersion(1, 1, 0, AppVersion.Stage.Alpha, 4)
 
 // Техническая версия JVM-приложения для упаковки (nativeDistributions.packageVersion).
 extra["jvmSystemVersion"] = jvmVersion.createSystemVersion()
@@ -44,9 +44,28 @@ subprojects {
         extensions.configure<BuildKonfigExtension> {
             packageName = "helpdesk-platform.config"
 
+            val releaseTasks = setOf(
+                "build-jvm-app",
+                "build-web-app",
+                "build-web-shell",
+                "packageWebApp",
+                "packageWebShell",
+                "writeWebAppMetadata",
+                "writeWebShellMetadata",
+                "writeJvmMetadata",
+                "createReleaseDistributable",
+            )
+            val isReleaseBuild = gradle.startParameter.taskNames
+                .any { it.substringAfterLast(':') in releaseTasks }
+
             defaultConfigs {
                 buildConfigField(FieldSpec.Type.STRING, "PROJECT_TECHNICAL_VERSION_WEB", webVersion.createSystemVersion())
                 buildConfigField(FieldSpec.Type.STRING, "PROJECT_TECHNICAL_VERSION_JVM", jvmVersion.createSystemVersion())
+                buildConfigField(
+                    FieldSpec.Type.BOOLEAN,
+                    "NETWORK_DEBUG_LOGGING",
+                    (!isReleaseBuild).toString()
+                )
             }
         }
     }

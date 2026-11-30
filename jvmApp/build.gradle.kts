@@ -17,6 +17,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.core.di)
+            implementation(projects.core.di.infra)
             implementation(projects.core.network.api)
 
             implementation(projects.core.authorization.api)
@@ -28,6 +29,8 @@ kotlin {
             implementation(projects.features.tasks.impl)
             implementation(projects.features.settings.api)
             implementation(projects.features.settings.impl)
+            implementation(projects.features.authorization.api)
+            implementation(projects.features.authorization.impl)
 
             implementation(libs.koin.core)
             implementation(libs.compose.ui)
@@ -39,6 +42,7 @@ kotlin {
             implementation(projects.core.update.api)
             implementation(projects.core.update.impl)
             implementation(projects.core.di.infra)
+            implementation(libs.bundles.coroutinesJvm)
         }
     }
 }

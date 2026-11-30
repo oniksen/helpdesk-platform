@@ -1,32 +1,35 @@
 package presentation.viewmodel
 
+import AppException
 import AppNavigator
-import AuthResult
 import Authorization
-import MaxAuthorizationResult
 import auth.AuthData
 import domain.intent.AuthorizationScreenIntent
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
+import login.LoginCredentials
+import login.LoginMode
+import login.LoginStrategy
 import navigation.TasksPageRoute
 import presentation.effect.AuthorizationScreenEffect
 import presentation.state.AuthorizationState
-import user.UserData
 import kotlin.time.Duration.Companion.milliseconds
 
 internal class AuthorizationScreenViewModel(
     private val navigator: AppNavigator,
     private val authorizer: Authorization,
+    private val loginStrategy: LoginStrategy,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val state: StateFlow<AuthorizationState>
-        field = MutableStateFlow(AuthorizationState())
+        field = MutableStateFlow(
+            AuthorizationState(
+                loginMode = loginStrategy.mode,
+                inProgress = loginStrategy.mode == LoginMode.Silent,
+            )
+        )
     val effect: SharedFlow<AuthorizationScreenEffect>
         field = MutableSharedFlow<AuthorizationScreenEffect>(
             replay = 1,
@@ -36,66 +39,89 @@ internal class AuthorizationScreenViewModel(
 
     fun sendIntent(intent: AuthorizationScreenIntent) {
         when(intent) {
-            AuthorizationScreenIntent.Authorize -> authorization()
+            is AuthorizationScreenIntent.Authorize -> authorize(intent.credentials, intent.autoLogin)
         }
     }
 
     init {
-        authorization()
-    }
+        when (loginStrategy.mode) {
+            LoginMode.Silent -> authorize()
+            LoginMode.Credentials -> {
+                if (authorizer.getAutoLogin())
+                    scope.launch {
+                        updateState { copy(inProgress = true, authResultMessage = "Восстановление сессии") }
 
-    private fun authorization() {
-        updateState { copy(
-            inProgress = true,
-            authResultMessage = null,
-        ) }
-
-        scope.launch(Dispatchers.Default) {
-            try {
-                getMaxInitDataOrShowError()?.let { maxInitData ->
-                    val authResponse = authorizer.helpdeskAuth(maxInitData)
-                    val userData = authorizer.fetchUserData(authResponse.email)
-                    updateState { copy(
-                        inProgress = true,
-                        authResultMessage = "Сохранение полученных данных",
-                    ) }
-                    authorizer.saveAuthData(AuthData(
-                        maxInitData = maxInitData,
-                        token = authResponse.bearerToken,
-                        cookies = authResponse.cookies,
-                    ))
-                    authorizer.saveUser(userData)
-                    authorizer.persistAuthState()
-
-                    delay(1_000.milliseconds)
-                    openHomeScreen()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                showAuthorizationError(e.message ?: "Ошибка авторизации")
+                        val dataRestored = runCatching {
+                            withTimeout(RESTORE_TIMEOUT_MS) { authorizer.restoreAuthState() }
+                        }.getOrDefault(false)
+                        if (dataRestored) {
+                            updateState { copy(inProgress = true, authResultMessage = "Сессия восстановлена") }
+                            delay(1_000.milliseconds)
+                            openHomeScreen()
+                        } else {
+                            showAuthorizationError(message = "Не удалось восстановить сессию")
+                        }
+                    }
             }
         }
     }
 
-    private suspend fun getMaxInitDataOrShowError(): String? {
-        when(val result = authorizer.getMaxInitData()) {
-            MaxAuthorizationResult.Unavailable -> notifyMaxAuthNotAvailable()
-            is MaxAuthorizationResult.Success -> return result.initData
-            is MaxAuthorizationResult.Error ->
-                showAuthorizationError(message = result.error.message ?: "Ошибка авторизации")
+    private fun authorize(credentials: LoginCredentials? = null, autoLogin: Boolean = false) {
+        if (loginStrategy.mode == LoginMode.Credentials) {
+            val email = credentials?.email?.trim().orEmpty()
+            val password = credentials?.password.orEmpty()
+            if (email.isEmpty() || !email.contains("@") || password.isEmpty()) {
+                showAuthorizationError(message = "Введите корректный email и пароль")
+                return
+            }
         }
-        return null
+
+        updateState { copy(inProgress = true, authResultMessage = null) }
+        scope.launch {
+            try {
+                val authResponse = loginStrategy.authorize(credentials)
+
+                val email = when (loginStrategy.mode) {
+                    LoginMode.Silent -> authResponse.email
+                    LoginMode.Credentials -> credentials?.email
+                } ?: throw AppException.LoginError.IncorrectCredentials(message = "Внутренняя ошибка получения Email")
+
+                val userData = authorizer.fetchUserData(email)
+                updateState { copy(
+                    inProgress = true,
+                    authResultMessage = "Сохранение полученных данных",
+                ) }
+
+                authorizer.run {
+                    saveAuthData(AuthData(
+                        token = authResponse.bearerToken,
+                        cookies = authResponse.cookies,
+                    ))
+                    saveAutoLogin(autoLogin)
+                    saveUser(userData)
+                    if (autoLogin) {
+                        persistAuthState()
+                    } else {
+                        clearAuthState()
+                    }
+                }
+
+                delay(1_000.milliseconds)
+                openHomeScreen()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                showAuthorizationError(message = e.message ?: "Неизвестная ошибка")
+            }
+        }
     }
+
     private fun openHomeScreen() {
-        updateState { copy(
-            authResultMessage = "Успешная авторизация",
-            inProgress = false,
-        ) }
+        // Индикатор держим до самого перехода, иначе на кадр появляется пустая форма входа.
+        updateState { copy(authResultMessage = "Успешная авторизация") }
 
         scope.launch {
-            delay(1_000.milliseconds)
-            navigator.navigate(TasksPageRoute)
+            navigator.navigateAndClearBackStack(TasksPageRoute)
         }
     }
     private fun showAuthorizationError(message: String) {
@@ -106,17 +132,12 @@ internal class AuthorizationScreenViewModel(
             inProgress = false,
         ) }
     }
-    private fun notifyMaxAuthNotAvailable() {
-        effect.tryEmit(AuthorizationScreenEffect.ShowSnackBar("MAX авторизация не доступна"))
-
-        updateState { copy(
-            authResultMessage = null,
-            inProgress = false,
-        )}
-    }
 
     private fun updateState(block: AuthorizationState.() -> AuthorizationState) {
-
         state.update { state -> block(state) }
+    }
+
+    private companion object {
+        const val RESTORE_TIMEOUT_MS = 10_000L
     }
 }

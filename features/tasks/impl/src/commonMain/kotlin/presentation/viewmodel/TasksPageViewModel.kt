@@ -112,6 +112,8 @@ internal class TasksPageViewModel(
             entityCache[it.id.toLong()] = TaskModel(
                 id = it.id.toLong(),
                 title = it.title,
+                service = it.serviceId, // TODO("Временно передаём ID напрямую.")
+                dateCreate = it.dateCreate ?: "Не указано", // TODO("Временно до внедрения сериализатора для даты")
             )
         }
 

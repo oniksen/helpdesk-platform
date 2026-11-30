@@ -15,6 +15,8 @@ internal val previewState = TasksPageState(
                 TaskModel(
                     id = index.toLong(),
                     title = "Task $index",
+                    service = "Ремонт",
+                    dateCreate = "01.01.2027",
                 )
             )
         }

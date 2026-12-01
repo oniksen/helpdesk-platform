@@ -2,6 +2,7 @@ package data.repository
 
 import KtorClient
 import NetworkResult
+import data.dto.ErrorBody
 import data.dto.TaskBuildingsMetaDto
 import data.dto.TaskCategoriesMetaDto
 import data.dto.TaskDetailsDto
@@ -21,11 +22,13 @@ import io.ktor.client.request.*
 import io.ktor.http.*
 import safeNetworkCall
 import utils.toJsonString
+import kotlin.coroutines.cancellation.CancellationException
 
 internal class TasksRepositoryImpl(
     client: KtorClient,
 ) : TasksRepository {
     private val httpClient = client.baseInstance()
+    private var tasksMeta: TasksMeta? = null
 
     override suspend fun loadPage(
         page: Int,
@@ -37,7 +40,7 @@ internal class TasksRepositoryImpl(
         val jsonSort = sort.toJsonString()
 
         return safeNetworkCall {
-            httpClient.get {
+            val rawResponse = httpClient.get {
                 method = HttpMethod.Get
                 url {
                     protocol = URLProtocol.HTTPS
@@ -50,7 +53,30 @@ internal class TasksRepositoryImpl(
                         append("sort", jsonSort)
                     }
                 }
-            }.body<TasksPageDto>().toDomain(tasksMeta ?: TasksMeta.EMPTY)
+            }
+
+            if (rawResponse.status == HttpStatusCode.BadRequest) {
+                val errorCode = try {
+                    rawResponse.body<ErrorBody>().message
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                throw when (errorCode) {
+                    "incorrect_prop" -> AppException.TasksException.ListIncorrectPaginationProp()
+                    else -> AppException.TasksException.ListIncorrectProp()
+                }
+            }
+
+            if (!rawResponse.status.isSuccess()) {
+                throw AppException.Network.ServerError(
+                    code = rawResponse.status.value,
+                    message = "Ошибка сервера: ${rawResponse.status.value}"
+                )
+            }
+
+            rawResponse.body<TasksPageDto>().toDomain(meta = tasksMeta ?: TasksMeta.EMPTY)
         }
     }
 
@@ -67,8 +93,6 @@ internal class TasksRepositoryImpl(
             }.body<TaskDetailsDto>().toDomain()
         }
     }
-
-    private var tasksMeta: TasksMeta? = null
 
     override suspend fun loadTasksMeta(): NetworkResult<TasksMeta> {
         tasksMeta?.let { return NetworkResult.Success(it) }

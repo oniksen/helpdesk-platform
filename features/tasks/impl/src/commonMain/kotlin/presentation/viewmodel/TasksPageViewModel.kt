@@ -16,6 +16,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -38,9 +39,10 @@ internal class TasksPageViewModel(
     private val entityCache: MutableMap<Long, TaskModel> = HashMap()
     private val filterCache: MutableMap<Int, MutableList<Long>> = HashMap()
     private val _currentPage = MutableStateFlow(1)
+    private var pollingJob: Job? = null
 
     init {
-        scope.launch {
+        pollingJob = scope.launch {
             tasksRepository.loadTasksMeta().getResultOrSendEffect { error -> showError(error = error) }
 
             _currentPage.flatMapLatest { page ->
@@ -107,6 +109,11 @@ internal class TasksPageViewModel(
             TasksPageEffect.ShowSnackBar(
                 message = error.message ?: "Unknown error",
             )
+        }
+
+        // TasksException не исправляются повторным запросом, поэтому полинг отключаем.
+        if (error is AppException.TasksException) {
+            pollingJob?.cancel()
         }
     }
 

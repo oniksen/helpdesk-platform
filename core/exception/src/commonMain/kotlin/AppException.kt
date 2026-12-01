@@ -137,5 +137,20 @@ sealed class AppException(
         ) : LoginError(message, userMessageId, cause)
     }
 
+    sealed class TasksException(
+        message: String? = null,
+        userMessageId: Int? = null,
+        cause: Throwable? = null
+    ) : AppException(message, userMessageId, cause) {
+
+        class ListIncorrectPaginationProp(
+            message: String? = "Один из обязательных параметров пагинации (page или pageSize) не указан или равен нулю."
+        ) : TasksException(message = message)
+
+        class ListIncorrectProp(
+            message: String? = "Один из обязательных параметров не указан или равен нулю."
+        ) : TasksException(message = message)
+    }
+
     class Unknown(cause: Throwable?) : AppException(message = cause?.message, cause = cause)
 }

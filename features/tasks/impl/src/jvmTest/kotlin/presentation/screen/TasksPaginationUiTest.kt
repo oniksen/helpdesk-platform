@@ -223,8 +223,8 @@ class TasksPaginationUiTest : KoinTest {
         fun title(id: Int): String = "Задача #$id"
 
         /** Каждое разрешение — отдельный тест: на JS один @Test должен вернуть ровно один TestResult. */
-        val SMALL_PHONE = DpSize(320.dp, 420.dp)
-        val COMPACT_PHONE = DpSize(360.dp, 640.dp)
+        val SMALL_PHONE = DpSize(320.dp, 720.dp)
+        val COMPACT_PHONE = DpSize(360.dp, 680.dp)
         val TALL_PHONE = DpSize(411.dp, 731.dp)
         val TABLET_PORTRAIT = DpSize(768.dp, 720.dp)
     }

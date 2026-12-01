@@ -57,12 +57,13 @@ internal fun TasksPageContentCompact(
         snackbarHost = {  SnackbarHost(snackbarState) },
     ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
         ) {
             // Кастомный контейнер для вкладок
             AnimatedTabBar(
-                modifier = Modifier
-                    .padding(innerPadding),
+                modifier = Modifier,
                 tabs = Tabs.entries,
                 pagerState = pagerState,
                 onTabSelected = { index ->

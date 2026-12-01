@@ -1,24 +1,21 @@
 package data.repository
 
-import AppException
 import DownloadStatus
 import KtorClient
 import NetworkResult
 import domain.model.TasksMeta
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
-import io.ktor.serialization.kotlinx.json.json
+import io.ktor.client.*
+import io.ktor.client.engine.mock.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class TasksMetaRepositoryTest {
+internal class TasksMetaRepositoryTest {
 
     private class FakeKtorClient(engine: MockEngine) : KtorClient {
         val client = HttpClient(engine) {

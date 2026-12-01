@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-class TasksPageMapperTest {
+internal class TasksPageMapperTest {
 
     @Test
     fun `maps metadata into final task labels`() {

@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 import domain.model.Tabs
 
 @Composable
-fun AnimatedTabBar(
+internal fun AnimatedTabBar(
     modifier: Modifier,
     tabs: List<Tabs>,
     pagerState: PagerState,

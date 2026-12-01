@@ -1,6 +1,6 @@
 package domain.model
 
-data class TaskModel(
+internal data class TaskModel(
     val id: Long,
     val title: String,
     val description: String,

@@ -53,7 +53,7 @@ internal class TasksPageViewModel(
                 loadPage(
                     page = page,
                     filters = Filters(buildings = listOf(5)),
-                    sort = Sort(SortParam.DateLastChanged, Order.desc)
+                    sort = Sort(SortParam.DateLastChanged, Order.DESC)
                 )
             }
         }

@@ -1,6 +1,6 @@
 package domain.model
 
-data class TasksPage(
+internal data class TasksPage(
     val data: List<TaskData>,
     val pagination: Pagination,
 )

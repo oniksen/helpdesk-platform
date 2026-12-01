@@ -1,7 +1,7 @@
 package domain.model
 
 /** Подробная информация о задаче. */
-data class TaskDetails(
+internal data class TaskDetails(
     val id: Int,
     val title: String,
     val description: String,

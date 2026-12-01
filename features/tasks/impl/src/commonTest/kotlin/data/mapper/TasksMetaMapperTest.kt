@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class TasksMetaMapperTest {
+internal class TasksMetaMapperTest {
 
     @Test
     fun `parses flat metadata maps from json`() {

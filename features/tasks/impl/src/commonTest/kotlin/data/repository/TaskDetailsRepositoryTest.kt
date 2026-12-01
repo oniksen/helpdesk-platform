@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class TaskDetailsRepositoryTest {
+internal class TaskDetailsRepositoryTest {
 
     private class FakeKtorClient(engine: MockEngine) : KtorClient {
         val client = HttpClient(engine) {

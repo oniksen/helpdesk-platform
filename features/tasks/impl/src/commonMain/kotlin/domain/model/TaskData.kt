@@ -2,7 +2,7 @@ package domain.model
 
 import kotlinx.datetime.LocalDateTime
 
-data class TaskData(
+internal data class TaskData(
     val building: String,
     val category: String,
     val categoryColor: String,

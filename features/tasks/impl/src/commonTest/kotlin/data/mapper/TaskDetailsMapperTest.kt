@@ -15,7 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class TaskDetailsMapperTest {
+internal class TaskDetailsMapperTest {
 
     @Test
     fun `maps complete task details response to domain model`() {

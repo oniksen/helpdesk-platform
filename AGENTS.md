@@ -506,3 +506,10 @@ private companion object {
 2. Создать `features/<name>/impl` с `FeatureNavModule` и экранами
 3. Зарегистрировать модуль в `DiProvider`
 4. Добавить модули в `settings.gradle.kts`
+
+## Исполнение задач
+
+Процесс согласования дизайн-документа, выбора способа исполнения (native/sub-agents),
+ревью, создания ветки и ведения TODO-списка описан в скиле `task-execution-workflow`
+(`.opencode/skills/task-execution-workflow/SKILL.md`). Применяй его при реализации
+любой задачи.

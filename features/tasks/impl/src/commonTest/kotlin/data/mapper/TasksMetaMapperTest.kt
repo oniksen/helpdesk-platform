@@ -49,9 +49,9 @@ class TasksMetaMapperTest {
     }
 
     private companion object {
-        val STATUSES_JSON = """{"ACCEPTED":"Принято в работу"}"""
-        val BUILDINGS_JSON = """{"221":"1"}"""
-        val CATEGORIES_JSON = """{"CURRENT":{"id":4571,"name":"Текущая","default_label_color":"#FFA500"}}"""
-        val SERVICES_JSON = """[{"id":18,"name":"Электрики","path":"http://example/img.png"},{"id":19,"name":null,"path":null}]"""
+        const val STATUSES_JSON = """{"ACCEPTED":"Принято в работу"}"""
+        const val BUILDINGS_JSON = """{"221":"1"}"""
+        const val CATEGORIES_JSON = """{"CURRENT":{"id":4571,"name":"Текущая","default_label_color":"#FFA500"}}"""
+        const val SERVICES_JSON = """[{"id":18,"name":"Электрики","path":"http://example/img.png"},{"id":19,"name":null,"path":null}]"""
     }
 }

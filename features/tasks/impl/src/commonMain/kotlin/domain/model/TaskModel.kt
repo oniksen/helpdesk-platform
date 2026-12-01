@@ -9,4 +9,5 @@ data class TaskModel(
     val building: String,
     val status: String,
     val category: String = "Текущая",
+    val categoryColor: String = "#FFA500",
 )

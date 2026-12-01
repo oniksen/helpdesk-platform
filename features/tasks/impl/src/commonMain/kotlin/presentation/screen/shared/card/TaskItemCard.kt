@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,7 +37,7 @@ internal fun TaskItemCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ServiceLabel(value = data.service)
-                CategoryLabel(value = data.category)
+                CategoryLabel(value = data.category, colorHex = data.categoryColor)
             }
             Spacer(modifier = Modifier.height(16.dp))
             Row(
@@ -144,11 +145,12 @@ private fun StatusLabel(value: String) {
     }
 }
 @Composable
-private fun CategoryLabel(value: String) {
+private fun CategoryLabel(value: String, colorHex: String) {
+    val color = colorHex.toComposeColor()
     Card(
         colors = CardDefaults.cardColors().copy(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            containerColor = color.lightened(),
+            contentColor = color,
         ),
     ) {
         Text(
@@ -158,3 +160,17 @@ private fun CategoryLabel(value: String) {
         )
     }
 }
+
+private fun String.toComposeColor(): Color {
+    val hex = trim().removePrefix("#")
+    val value = hex.toLong(16)
+    return Color(0xFF000000L or value)
+}
+
+private fun Color.lightened(factor: Float = 0.6f): Color =
+    Color(
+        red = red + (1f - red) * factor,
+        green = green + (1f - green) * factor,
+        blue = blue + (1f - blue) * factor,
+        alpha = alpha,
+    )

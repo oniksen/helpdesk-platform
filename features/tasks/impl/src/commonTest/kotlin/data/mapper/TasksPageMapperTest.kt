@@ -34,7 +34,7 @@ class TasksPageMapperTest {
 
         val task = dto.toDomain(meta).data.single()
 
-        assertEquals("1", task.building, "Неверное здание: $task")
+        assertEquals("Корпус 1", task.building, "Неверное здание: $task")
         assertEquals("Текущая", task.category, "Неверная категория: $task")
         assertEquals("Электрики", task.service, "Неверный сервис: $task")
         assertEquals("Принято в работу", task.status, "Неверный статус: $task")
@@ -43,7 +43,7 @@ class TasksPageMapperTest {
     @Test
     fun `uses placeholders for unknown metadata`() {
         val cases = listOf(
-            Triple("Не указано", "Не указано", "Не указан"),
+            Triple("Корпус 999", "Не указано", "Не указан"),
             Triple("Не указано", "Текущая", "Не указан"),
         )
         val dtos = listOf(

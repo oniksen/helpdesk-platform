@@ -185,8 +185,9 @@ class TasksPaginationUiTest : KoinTest {
     }
 
     private fun task(id: Int): TaskData = TaskData(
-        building = "1",
+        building = "Корпус 1",
         category = "Текущая",
+        categoryColor = "#FFA500",
         commercial = false,
         contacts = emptyList(),
         dateCreate = null,

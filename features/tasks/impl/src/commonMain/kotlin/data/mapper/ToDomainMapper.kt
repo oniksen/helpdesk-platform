@@ -11,9 +11,14 @@ internal fun TasksPageDto.toDomain(meta: TasksMeta = TasksMeta.EMPTY): TasksPage
     )
 }
 
+@Suppress("CyclomaticComplexMethod")
 private fun TaskDataDto.toDomain(meta: TasksMeta): TaskData = TaskData(
-    building = meta.buildings[this.buildingDto?.toString().orEmpty()] ?: "Не указано",
+    building = this.buildingDto?.let { id ->
+        val raw = meta.buildings[id.toString()] ?: id.toString()
+        if (raw.toIntOrNull() != null) "Корпус $raw" else raw
+    } ?: "Не указано",
     category = this.categoryDto?.let { code -> meta.categories[code]?.name ?: "Не указано" } ?: "Текущая",
+    categoryColor = this.categoryDto?.let { code -> meta.categories[code]?.defaultLabelColor ?: "#808080" } ?: "#808080",
     commercial = this.commercialDto ?: false,
     contacts = this.contactsDto?.filterNotNull() ?: emptyList(),
     dateCreate = this.dateCreateDto,

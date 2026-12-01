@@ -26,6 +26,7 @@ kotlin {
             implementation(projects.features.parking.api)
             implementation(projects.features.authorization.api)
 
+            implementation(libs.kotlinx.datetime)
             implementation(libs.bundles.compose)
             implementation(libs.bundles.composeResources)
             implementation(libs.bundles.koin)

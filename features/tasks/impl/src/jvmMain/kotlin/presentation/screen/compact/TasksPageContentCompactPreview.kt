@@ -21,6 +21,7 @@ internal val previewState = TasksPageState(
                     building = "Корпус 2",
                     status = "На проверке",
                     category = "Текущая",
+                    categoryColor = "#FFA500",
                 )
             )
         }

@@ -1,11 +1,14 @@
 package domain.model
 
+import kotlinx.datetime.LocalDateTime
+
 data class TaskData(
     val building: String,
     val category: String,
+    val categoryColor: String,
     val commercial: Boolean,
     val contacts: List<String>,
-    val dateCreate: String?,
+    val dateCreate: LocalDateTime?,
     val description: String,
     val id: Int,
     val initiator: String,

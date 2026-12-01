@@ -11,6 +11,9 @@ import domain.model.Sort
 import domain.model.SortParam
 import domain.model.TaskModel
 import domain.model.TasksPage
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -115,11 +118,12 @@ internal class TasksPageViewModel(
                 id = it.id.toLong(),
                 title = it.title,
                 service = it.service,
-                dateCreate = it.dateCreate ?: "Не указано",          // TODO("Временно до внедрения сериализатора для даты")
+                dateCreate = formatTaskDate(it.dateCreate),
                 description = it.description,
                 building = it.building,
                 status = it.status,
                 category = it.category,
+                categoryColor = it.categoryColor,
             )
         }
 
@@ -139,6 +143,14 @@ internal class TasksPageViewModel(
 
     private fun cancelScope() {
         scope.cancel()
+    }
+
+    private fun formatTaskDate(value: kotlinx.datetime.LocalDateTime?): String {
+        if (value == null) return "Не указано"
+        val currentYear = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year
+        val day = value.dayOfMonth.toString().padStart(2, '0')
+        val month = value.monthNumber.toString().padStart(2, '0')
+        return if (value.year == currentYear) "$day.$month" else "$day.$month.${value.year}"
     }
 
     private companion object {

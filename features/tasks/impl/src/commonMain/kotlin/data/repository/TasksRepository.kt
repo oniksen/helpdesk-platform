@@ -5,6 +5,7 @@ import NetworkResult
 import domain.model.Filters
 import domain.model.Sort
 import domain.model.TaskDetails
+import domain.model.TasksMeta
 import domain.model.TasksPage
 
 /** Контракт постраничной загрузки списка задач. */
@@ -28,6 +29,11 @@ internal interface TasksRepository {
      * @throws [MappingFailed] Не удалось преобразовать ответ в доменную модель.
      */
     suspend fun loadTaskDetails(taskId: Int): NetworkResult<TaskDetails>
+
+    /**
+     * Однократная загрузка справочников статусов, категорий, зданий и сервисов.
+     */
+    suspend fun loadTasksMeta(): NetworkResult<TasksMeta>
 
     companion object {
         const val DEFAULT_PAGE_SIZE = 10

@@ -17,6 +17,9 @@ internal val previewState = TasksPageState(
                     title = "Task $index",
                     service = "Ремонт",
                     dateCreate = "01.01.2027",
+                    description = "Нужна помощь открыть кран на батареи.\\nДоступ в помещение с 11.30 до 18 час.",
+                    building = "Корпус 2",
+                    status = "На проверке",
                 )
             )
         }

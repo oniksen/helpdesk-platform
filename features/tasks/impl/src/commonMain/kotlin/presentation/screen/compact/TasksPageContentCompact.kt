@@ -138,7 +138,7 @@ private fun TasksList(
 
     LazyColumn(
         modifier = modifier.testTag(TASKS_LIST_TEST_TAG),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         state = listState,
     ) {
         itemsIndexed(items = list) { index, taskModel  ->

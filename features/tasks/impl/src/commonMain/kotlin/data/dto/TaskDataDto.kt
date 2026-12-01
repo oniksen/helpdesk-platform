@@ -2,6 +2,7 @@ package data.dto
 
 
 import kotlinx.datetime.LocalDateTime
+import data.serializer.FlexibleLocalDateTimeSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

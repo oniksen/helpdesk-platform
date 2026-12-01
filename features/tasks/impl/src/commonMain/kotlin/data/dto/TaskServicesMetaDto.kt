@@ -1,7 +1,7 @@
 package data.dto
 
+import data.serializer.TaskServicesMetaDtoSerializer
 import kotlinx.serialization.Serializable
 
-@Serializable
-@JvmInline
-value class TaskServicesMetaDto(val values: List<TaskServiceMetaDto>)
+@Serializable(with = TaskServicesMetaDtoSerializer::class)
+data class TaskServicesMetaDto(val values: List<TaskServiceMetaDto> = emptyList())

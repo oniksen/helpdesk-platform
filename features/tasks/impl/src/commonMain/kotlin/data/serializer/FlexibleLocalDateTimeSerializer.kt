@@ -1,8 +1,7 @@
-package data.dto
+package data.serializer
 
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.KSerializer
-
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -15,35 +14,28 @@ object FlexibleLocalDateTimeSerializer : KSerializer<LocalDateTime> {
         PrimitiveSerialDescriptor("FlexibleLocalDateTime", PrimitiveKind.STRING)
 
     private val formats: List<kotlinx.datetime.format.DateTimeFormat<LocalDateTime>> = listOf(
-        // ISO with T separator
         LocalDateTime.Format {
             year(); chars("-"); monthNumber(); chars("-"); dayOfMonth()
             chars("T"); hour(); chars(":"); minute(); chars(":"); second()
         },
-        // yyyy-MM-dd HH:mm:ss
         LocalDateTime.Format {
             year(); chars("-"); monthNumber(); chars("-"); dayOfMonth()
             chars(" "); hour(); chars(":"); minute(); chars(":"); second()
         },
-        // dd.MM.yyyy HH:mm:ss
         LocalDateTime.Format {
             dayOfMonth(); chars("."); monthNumber(); chars("."); year()
             chars(" "); hour(); chars(":"); minute(); chars(":"); second()
         },
-        // dd/MM/yyyy HH:mm:ss
         LocalDateTime.Format {
             dayOfMonth(); chars("/"); monthNumber(); chars("/"); year()
             chars(" "); hour(); chars(":"); minute(); chars(":"); second()
         },
-        // yyyy-MM-dd (date only)
         LocalDateTime.Format {
             year(); chars("-"); monthNumber(); chars("-"); dayOfMonth()
         },
-        // dd.MM.yyyy (date only)
         LocalDateTime.Format {
             dayOfMonth(); chars("."); monthNumber(); chars("."); year()
         },
-        // dd/MM/yyyy (date only)
         LocalDateTime.Format {
             dayOfMonth(); chars("/"); monthNumber(); chars("/"); year()
         },
@@ -62,7 +54,6 @@ object FlexibleLocalDateTimeSerializer : KSerializer<LocalDateTime> {
             } catch (_: Exception) {
             }
         }
-        // Last resort: ISO parse
         try {
             return LocalDateTime.parse(text)
         } catch (_: Exception) {

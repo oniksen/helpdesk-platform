@@ -7,7 +7,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-object TaskCategoriesMetaDtoSerializer : KSerializer<TaskCategoriesMetaDto> {
+internal object TaskCategoriesMetaDtoSerializer : KSerializer<TaskCategoriesMetaDto> {
     private val delegate = kotlinx.serialization.builtins.MapSerializer(
         kotlinx.serialization.serializer<String>(),
         TaskCategoryMetaDto.serializer(),

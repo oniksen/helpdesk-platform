@@ -7,7 +7,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TaskDataDto(
+internal data class TaskDataDto(
     @SerialName("building") val buildingDto: Int? = null,
     @SerialName("category") val categoryDto: String? = null,
     @SerialName("commercial") val commercialDto: Boolean? = null,

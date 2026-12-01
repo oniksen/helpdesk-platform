@@ -1,6 +1,7 @@
 package data.serializer
 
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format.Padding
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -9,35 +10,42 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.SerializationException
 
-object FlexibleLocalDateTimeSerializer : KSerializer<LocalDateTime> {
+internal object FlexibleLocalDateTimeSerializer : KSerializer<LocalDateTime> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("FlexibleLocalDateTime", PrimitiveKind.STRING)
 
     private val formats: List<kotlinx.datetime.format.DateTimeFormat<LocalDateTime>> = listOf(
         LocalDateTime.Format {
-            year(); chars("-"); monthNumber(); chars("-"); dayOfMonth()
+            year(); chars("-"); monthNumber(); chars("-");
+            this@Format.day(padding = Padding.ZERO)
             chars("T"); hour(); chars(":"); minute(); chars(":"); second()
         },
         LocalDateTime.Format {
-            year(); chars("-"); monthNumber(); chars("-"); dayOfMonth()
+            year(); chars("-"); monthNumber(); chars("-");
+            this@Format.day(padding = Padding.ZERO)
             chars(" "); hour(); chars(":"); minute(); chars(":"); second()
         },
         LocalDateTime.Format {
-            dayOfMonth(); chars("."); monthNumber(); chars("."); year()
+            this@Format.day(padding = Padding.ZERO)
+            chars("."); monthNumber(); chars("."); year()
             chars(" "); hour(); chars(":"); minute(); chars(":"); second()
         },
         LocalDateTime.Format {
-            dayOfMonth(); chars("/"); monthNumber(); chars("/"); year()
+            this@Format.day(padding = Padding.ZERO)
+            chars("/"); monthNumber(); chars("/"); year()
             chars(" "); hour(); chars(":"); minute(); chars(":"); second()
         },
         LocalDateTime.Format {
-            year(); chars("-"); monthNumber(); chars("-"); dayOfMonth()
+            year(); chars("-"); monthNumber(); chars("-");
+            this@Format.day(padding = Padding.ZERO)
         },
         LocalDateTime.Format {
-            dayOfMonth(); chars("."); monthNumber(); chars("."); year()
+            this@Format.day(padding = Padding.ZERO)
+            chars("."); monthNumber(); chars("."); year()
         },
         LocalDateTime.Format {
-            dayOfMonth(); chars("/"); monthNumber(); chars("/"); year()
+            this@Format.day(padding = Padding.ZERO)
+            chars("/"); monthNumber(); chars("/"); year()
         },
     )
 

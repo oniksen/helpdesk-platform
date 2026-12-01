@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Ответ эндпоинта подробной информации о задаче. */
 @Serializable
-data class TaskDetailsDto(
+internal data class TaskDetailsDto(
     @SerialName("id") val idDto: Int? = null,
     @SerialName("title") val titleDto: String? = null,
     @SerialName("description") val descriptionDto: String? = null,

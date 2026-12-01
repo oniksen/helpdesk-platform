@@ -18,12 +18,14 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepository
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import domain.model.Pagination
 import domain.model.Statuses
 import domain.model.TaskData
+import domain.model.TasksMeta
 import domain.model.TasksPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -80,6 +82,7 @@ class TasksPaginationUiTest : KoinTest {
                 requested.update { it + page }
                 pageResult(page)
             }
+            everySuspend { loadTasksMeta() } returns NetworkResult.Success(TasksMeta.EMPTY)
         }
         startKoin {
             modules(

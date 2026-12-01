@@ -37,6 +37,8 @@ internal class TasksPageViewModel(
 
     init {
         scope.launch {
+            tasksRepository.loadTasksMeta().getResultOrSendEffect { error -> showError(error = error) }
+
             _currentPage.flatMapLatest { page ->
                 flow {
                     while(currentCoroutineContext().isActive) {

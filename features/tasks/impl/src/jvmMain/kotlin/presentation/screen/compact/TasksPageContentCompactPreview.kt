@@ -20,6 +20,7 @@ internal val previewState = TasksPageState(
                     description = "Нужна помощь открыть кран на батареи.\\nДоступ в помещение с 11.30 до 18 час.",
                     building = "Корпус 2",
                     status = "На проверке",
+                    category = "Текущая",
                 )
             )
         }

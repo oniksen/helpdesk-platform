@@ -32,7 +32,12 @@ internal fun TaskItemCard(
         Column(
             modifier = Modifier.padding(16.dp),
         ) {
-            ServiceLabel(value = data.service)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ServiceLabel(value = data.service)
+                CategoryLabel(value = data.category)
+            }
             Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -129,6 +134,21 @@ private fun StatusLabel(value: String) {
         colors = CardDefaults.cardColors().copy(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Text(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+@Composable
+private fun CategoryLabel(value: String) {
+    Card(
+        colors = CardDefaults.cardColors().copy(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         ),
     ) {
         Text(

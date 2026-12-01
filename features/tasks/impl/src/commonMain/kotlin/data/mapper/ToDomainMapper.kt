@@ -4,16 +4,16 @@ import AppException.ValidationError.MappingFailed
 import data.dto.*
 import domain.model.*
 
-internal fun TasksPageDto.toDomain(): TasksPage {
+internal fun TasksPageDto.toDomain(meta: TasksMeta = TasksMeta.EMPTY): TasksPage {
     return TasksPage(
-        data = this.dataDto?.mapNotNull { it?.toDomain() } ?: emptyList(),
+        data = this.dataDto?.mapNotNull { it?.toDomain(meta) } ?: emptyList(),
         pagination = this.paginationDto.toDomain()
     )
 }
 
-private fun TaskDataDto.toDomain(): TaskData = TaskData(
-    building = this.buildingDto,
-    category = this.categoryDto ?: "CURRENT",
+private fun TaskDataDto.toDomain(meta: TasksMeta): TaskData = TaskData(
+    building = meta.buildings[this.buildingDto?.toString().orEmpty()] ?: "Не указано",
+    category = this.categoryDto?.let { code -> meta.categories[code]?.name ?: "Не указано" } ?: "Текущая",
     commercial = this.commercialDto ?: false,
     contacts = this.contactsDto?.filterNotNull() ?: emptyList(),
     dateCreate = this.dateCreateDto,
@@ -24,8 +24,8 @@ private fun TaskDataDto.toDomain(): TaskData = TaskData(
     ),
     initiator = this.initiatorDto ?: "Не указан инициатор",
     reopenCount = this.reopenCountDto ?: 0,
-    serviceId = this.serviceIdDto ?: "Не указан ID сервиса",
-    status = this.statusDto,
+    service = meta.services[this.serviceIdDto.orEmpty()] ?: "Не указан",
+    status = this.statusDto?.let { meta.statuses[it] ?: "Не указано" } ?: "Не указано",
     statuses = this.statusesDto.toDomain(),
     title = this.titleDto ?: "Не указано",
 )

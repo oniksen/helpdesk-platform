@@ -1,7 +1,7 @@
 package domain.model
 
 data class TaskData(
-    val building: Int?,
+    val building: String,
     val category: String,
     val commercial: Boolean,
     val contacts: List<String>,
@@ -10,8 +10,8 @@ data class TaskData(
     val id: Int,
     val initiator: String,
     val reopenCount: Int,
-    val serviceId: String,
-    val status: String?,
+    val service: String,
+    val status: String,
     val statuses: Statuses,
     val title: String
 )

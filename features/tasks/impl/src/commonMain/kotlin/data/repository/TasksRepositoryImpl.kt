@@ -50,7 +50,7 @@ internal class TasksRepositoryImpl(
                         append("sort", jsonSort)
                     }
                 }
-            }.body<TasksPageDto>().toDomain()
+            }.body<TasksPageDto>().toDomain(tasksMeta ?: TasksMeta.EMPTY)
         }
     }
 

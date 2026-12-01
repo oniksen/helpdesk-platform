@@ -8,4 +8,5 @@ data class TaskModel(
     val dateCreate: String,
     val building: String,
     val status: String,
+    val category: String = "Текущая",
 )

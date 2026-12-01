@@ -182,8 +182,8 @@ class TasksPaginationUiTest : KoinTest {
     }
 
     private fun task(id: Int): TaskData = TaskData(
-        building = null,
-        category = "",
+        building = "1",
+        category = "Текущая",
         commercial = false,
         contacts = emptyList(),
         dateCreate = null,
@@ -191,8 +191,8 @@ class TasksPaginationUiTest : KoinTest {
         id = id,
         initiator = "",
         reopenCount = 0,
-        serviceId = "",
-        status = null,
+        service = "Электрики",
+        status = "Принято в работу",
         statuses = Statuses(emptyList(), emptyList(), emptyList()),
         title = title(id),
     )

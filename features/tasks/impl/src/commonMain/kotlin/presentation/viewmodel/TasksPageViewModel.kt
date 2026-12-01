@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.datetime.number
 import presentation.effect.TasksPageEffect
 import presentation.state.TasksPageState
 import kotlin.time.Duration.Companion.milliseconds
@@ -148,8 +149,8 @@ internal class TasksPageViewModel(
     private fun formatTaskDate(value: kotlinx.datetime.LocalDateTime?): String {
         if (value == null) return "Не указано"
         val currentYear = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year
-        val day = value.dayOfMonth.toString().padStart(2, '0')
-        val month = value.monthNumber.toString().padStart(2, '0')
+        val day = value.day.toString().padStart(2, '0')
+        val month = value.month.number.toString().padStart(2, '0')
         return if (value.year == currentYear) "$day.$month" else "$day.$month.${value.year}"
     }
 

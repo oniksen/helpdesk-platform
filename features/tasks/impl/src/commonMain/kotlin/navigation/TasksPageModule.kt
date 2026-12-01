@@ -11,7 +11,7 @@ import org.koin.compose.koinInject
 import presentation.screen.TasksPage
 import presentation.viewmodel.TasksPageViewModel
 
-internal class TasksPageModule : FeatureNavModule {
+class TasksPageModule : FeatureNavModule {
     override val serializerModule = SerializersModule {
         polymorphic(NavKey::class) { subclass(TasksPageRoute::class, TasksPageRoute.serializer()) }
     }

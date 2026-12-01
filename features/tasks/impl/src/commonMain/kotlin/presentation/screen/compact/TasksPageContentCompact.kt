@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import presentation.effect.TasksPageEffect
 import presentation.screen.LocalTasksPageActions
-import presentation.screen.shared.AnimatedTabBar
+import presentation.screen.shared.bars.AnimatedTabBar
 import presentation.screen.shared.card.TaskItemCard
 import presentation.state.TasksPageState
 import utils.ListPosition

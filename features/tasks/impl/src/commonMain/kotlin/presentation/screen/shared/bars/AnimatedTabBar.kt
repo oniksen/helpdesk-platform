@@ -1,4 +1,4 @@
-package presentation.screen.shared
+package presentation.screen.shared.bars
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

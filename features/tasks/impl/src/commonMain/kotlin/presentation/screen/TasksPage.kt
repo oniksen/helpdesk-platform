@@ -16,7 +16,7 @@ import presentation.screen.compact.TasksPageContentCompact
 import presentation.state.TasksPageState
 import presentation.viewmodel.TasksPageViewModel
 
-val LocalTasksPageActions = staticCompositionLocalOf<TasksPageActions> {
+internal val LocalTasksPageActions = staticCompositionLocalOf<TasksPageActions> {
     error("No actions provided")
 }
 

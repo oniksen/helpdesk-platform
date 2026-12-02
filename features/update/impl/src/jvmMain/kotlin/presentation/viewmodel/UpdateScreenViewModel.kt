@@ -2,52 +2,39 @@ package presentation.viewmodel
 
 import AppNavigator
 import AppUpdater
-
+import BaseViewModel
 import CANARY_WEB_BUILD_URL
+import ErrorTextMapper
 import UpdateDecision
 import UpdateScreenRoute
+import helpdesk_platform.features.update.impl.generated.resources.Res
+import helpdesk_platform.features.update.impl.generated.resources.update_error_platform_not_ready
+import helpdesk_platform.features.update.impl.generated.resources.update_error_push_failed
+import helpdesk_platform.features.update.impl.generated.resources.update_error_reload_failed
+import helpdesk_platform.features.update.impl.generated.resources.update_error_result
 import presentation.intent.UpdateScreenIntent
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import presentation.effect.UpdateScreenEffect
 import presentation.state.UpdateState
 import presentation.state.UpdateStatus
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Сообщение о сбое проверки обновлений, когда исключение не описало причину.
- * */
-private const val MANIFEST_ERROR_MESSAGE = "Не удалось проверить обновление"
-
 internal class UpdateScreenViewModel(
     private val navigator: AppNavigator,
     private val updater: AppUpdater,
     private val isUpdateSkippable: () -> Boolean,
+    errorTextMapper: ErrorTextMapper,
     private val registerServiceWorker: suspend () -> Boolean = { platformRegisterServiceWorker() },
     private val pushBuild: suspend (url: String, files: Map<String, ByteArray>) -> Boolean =
         { url, files -> platformPushBuild(url, files) },
     private val finishInstall: suspend () -> FinishInstallResult = { platformFinishInstall(navigator) },
     private val backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default,
-) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+) : BaseViewModel<UpdateState, UpdateScreenEffect>(UpdateState(), errorTextMapper) {
+
     private var buildFiles: Map<String, ByteArray>? = null
 
     // Адрес сборки: по умолчанию первичный канал, но манифест всегда побеждает.
     private var buildUrl: String = CANARY_WEB_BUILD_URL
-
-    val state: StateFlow<UpdateState>
-        field = MutableStateFlow(UpdateState())
-    val effect: SharedFlow<UpdateScreenEffect>
-        field = MutableSharedFlow<UpdateScreenEffect>(
-            replay = 1,
-            extraBufferCapacity = 0,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST
-        )
 
     fun sendIntent(intent: UpdateScreenIntent) {
         when (intent) {
@@ -70,7 +57,7 @@ internal class UpdateScreenViewModel(
                 // ставить нечего. Если проверка не удалась, сообщаем об этом и
                 // оставляем пользователю возможность повторить.
                 if (updateDecision is UpdateDecision.ManifestError) {
-                    showError(updateDecision.error.message ?: MANIFEST_ERROR_MESSAGE)
+                    showError(updateDecision.error)
                     return@launch
                 }
 
@@ -99,7 +86,7 @@ internal class UpdateScreenViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
-                    showError(e.message ?: "Ошибка обновления")
+                    showError(e)
                 }
             }
         }
@@ -133,7 +120,7 @@ internal class UpdateScreenViewModel(
 
         val canInstall = registerServiceWorker()
         if (!canInstall) {
-            showError("Платформа не готова к установке: установка не может завершиться")
+            showErrorByKey(Res.string.update_error_platform_not_ready.key)
             return
         }
 
@@ -141,7 +128,7 @@ internal class UpdateScreenViewModel(
         if (files != null) {
             val pushed = pushBuild(buildUrl, files)
             if (!pushed) {
-                showError("Не удалось передать сборку платформе")
+                showErrorByKey(Res.string.update_error_push_failed.key)
                 return
             }
         }
@@ -161,23 +148,28 @@ internal class UpdateScreenViewModel(
     private suspend fun completeInstall() {
         val result = finishInstall()
         if (result == FinishInstallResult.Failed) {
-            showError("Установка завершена, но приложение не переключилось на новую сборку. Обновите страницу вручную.")
+            showErrorByKey(Res.string.update_error_reload_failed.key)
         }
     }
 
-    private fun showError(message: String) {
-        effect.tryEmit(UpdateScreenEffect.ShowSnackBar(message))
+    private suspend fun showError(error: Throwable) {
+        showErrorWithMessage(error.toUserMessage())
+    }
+
+    private suspend fun showErrorByKey(key: String) {
+        showErrorWithMessage(userMessageOf(key))
+    }
+
+    private suspend fun showErrorWithMessage(message: String) {
+        val resultMessage = userMessageOf(Res.string.update_error_result.key)
+        updateEffect { UpdateScreenEffect.ShowSnackBar(message) }
 
         updateState {
             copy(
                 inProgress = false,
                 status = UpdateStatus.Error,
-                message = "Ошибка обновления. Повторите снова",
+                message = resultMessage,
             )
         }
-    }
-
-    private fun updateState(block: UpdateState.() -> UpdateState) {
-        state.update { state -> block(state) }
     }
 }

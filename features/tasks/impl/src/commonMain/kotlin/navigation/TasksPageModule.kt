@@ -8,6 +8,7 @@ import data.repository.TasksRepositoryImpl
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
+import presentation.error.TasksErrorMessageMapper
 import presentation.screen.TasksPage
 import presentation.viewmodel.TasksPageViewModel
 
@@ -27,6 +28,7 @@ class TasksPageModule : FeatureNavModule {
             tasksRepository = TasksRepositoryImpl(
                 client = koinInject()
             ),
+            errorTextMapper = TasksErrorMessageMapper(),
         )
 
         TasksPage(

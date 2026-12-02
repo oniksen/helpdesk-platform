@@ -16,6 +16,8 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(projects.core.architecture)
+            implementation(projects.core.exception)
             implementation(projects.core.navigation.api)
             implementation(projects.core.uiadaptive)
             implementation(projects.core.authorization.api)

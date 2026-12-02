@@ -1,17 +1,20 @@
 package domain.model
 
-data class TaskData(
-    val building: Int?,
+import kotlinx.datetime.LocalDateTime
+
+internal data class TaskData(
+    val building: String,
     val category: String,
+    val categoryColor: String,
     val commercial: Boolean,
     val contacts: List<String>,
-    val dateCreate: String?,
+    val dateCreate: LocalDateTime?,
     val description: String,
     val id: Int,
     val initiator: String,
     val reopenCount: Int,
-    val serviceId: String,
-    val status: String?,
+    val service: String,
+    val status: String,
     val statuses: Statuses,
     val title: String
 )

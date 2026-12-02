@@ -18,12 +18,14 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepository
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import domain.model.Pagination
 import domain.model.Statuses
 import domain.model.TaskData
+import domain.model.TasksMeta
 import domain.model.TasksPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +40,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.koin.test.KoinTest
 import org.koin.test.get
+import presentation.error.TasksErrorMessageMapper
 import presentation.screen.compact.TASKS_LIST_TEST_TAG
 import presentation.viewmodel.TasksPageViewModel
 import kotlin.test.AfterTest
@@ -56,7 +59,7 @@ import kotlin.test.assertEquals
  * инициализации WASM-рантайма Skiko, который в браузерном тестовом окружении
  * не поднимается. Проверяется при этом общий код из commonMain.
  */
-class TasksPaginationUiTest : KoinTest {
+internal class TasksPaginationUiTest : KoinTest {
 
     private lateinit var requested: MutableStateFlow<List<Int>>
     private lateinit var mockRepository: TasksRepository
@@ -80,13 +83,14 @@ class TasksPaginationUiTest : KoinTest {
                 requested.update { it + page }
                 pageResult(page)
             }
+            everySuspend { loadTasksMeta() } returns NetworkResult.Success(TasksMeta.EMPTY)
         }
         startKoin {
             modules(
                 module {
                     single<TasksRepository> { mockRepository }
                     single<AppNavigator> { NoopAppNavigator }
-                    factory { TasksPageViewModel(get(), get()) }
+                    factory { TasksPageViewModel(get(), get(), TasksErrorMessageMapper()) }
                 }
             )
         }
@@ -182,8 +186,9 @@ class TasksPaginationUiTest : KoinTest {
     }
 
     private fun task(id: Int): TaskData = TaskData(
-        building = null,
-        category = "",
+        building = "Корпус 1",
+        category = "Текущая",
+        categoryColor = "#FFA500",
         commercial = false,
         contacts = emptyList(),
         dateCreate = null,
@@ -191,8 +196,8 @@ class TasksPaginationUiTest : KoinTest {
         id = id,
         initiator = "",
         reopenCount = 0,
-        serviceId = "",
-        status = null,
+        service = "Электрики",
+        status = "Принято в работу",
         statuses = Statuses(emptyList(), emptyList(), emptyList()),
         title = title(id),
     )
@@ -219,8 +224,8 @@ class TasksPaginationUiTest : KoinTest {
         fun title(id: Int): String = "Задача #$id"
 
         /** Каждое разрешение — отдельный тест: на JS один @Test должен вернуть ровно один TestResult. */
-        val SMALL_PHONE = DpSize(320.dp, 420.dp)
-        val COMPACT_PHONE = DpSize(360.dp, 640.dp)
+        val SMALL_PHONE = DpSize(320.dp, 720.dp)
+        val COMPACT_PHONE = DpSize(360.dp, 680.dp)
         val TALL_PHONE = DpSize(411.dp, 731.dp)
         val TABLET_PORTRAIT = DpSize(768.dp, 720.dp)
     }

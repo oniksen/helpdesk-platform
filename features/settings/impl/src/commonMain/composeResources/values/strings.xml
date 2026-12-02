@@ -6,4 +6,5 @@
     <string name="settings_channel_canary">Canary</string>
     <string name="settings_channel_rc">RC</string>
     <string name="settings_logout_btn">Выйти</string>
+    <string name="settings_error_unknown">Не удалось выполнить операцию</string>
 </resources>

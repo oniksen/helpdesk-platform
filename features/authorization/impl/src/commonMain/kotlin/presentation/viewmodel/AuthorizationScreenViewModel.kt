@@ -3,11 +3,18 @@ package presentation.viewmodel
 import AppException
 import AppNavigator
 import Authorization
+import BaseViewModel
+import ErrorTextMapper
 import auth.AuthData
 import domain.intent.AuthorizationScreenIntent
-import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.*
+import helpdesk_platform.features.authorization.impl.generated.resources.Res
+import helpdesk_platform.features.authorization.impl.generated.resources.auth_error_invalid_credentials
+import helpdesk_platform.features.authorization.impl.generated.resources.auth_error_restore_failed
+import helpdesk_platform.features.authorization.impl.generated.resources.auth_error_result
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import login.LoginCredentials
 import login.LoginMode
 import login.LoginStrategy
@@ -20,22 +27,14 @@ internal class AuthorizationScreenViewModel(
     private val navigator: AppNavigator,
     private val authorizer: Authorization,
     private val loginStrategy: LoginStrategy,
+    errorTextMapper: ErrorTextMapper,
+) : BaseViewModel<AuthorizationState, AuthorizationScreenEffect>(
+    AuthorizationState(
+        loginMode = loginStrategy.mode,
+        inProgress = loginStrategy.mode == LoginMode.Silent,
+    ),
+    errorTextMapper,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-
-    val state: StateFlow<AuthorizationState>
-        field = MutableStateFlow(
-            AuthorizationState(
-                loginMode = loginStrategy.mode,
-                inProgress = loginStrategy.mode == LoginMode.Silent,
-            )
-        )
-    val effect: SharedFlow<AuthorizationScreenEffect>
-        field = MutableSharedFlow<AuthorizationScreenEffect>(
-            replay = 1,
-            extraBufferCapacity = 0,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST
-        )
 
     fun sendIntent(intent: AuthorizationScreenIntent) {
         when(intent) {
@@ -59,7 +58,12 @@ internal class AuthorizationScreenViewModel(
                             delay(1_000.milliseconds)
                             openHomeScreen()
                         } else {
-                            showAuthorizationError(message = "Не удалось восстановить сессию")
+                            showAuthorizationError(
+                                AppException.Unknown(
+                                    cause = null,
+                                    userMessageKey = Res.string.auth_error_restore_failed.key,
+                                )
+                            )
                         }
                     }
             }
@@ -71,7 +75,12 @@ internal class AuthorizationScreenViewModel(
             val email = credentials?.email?.trim().orEmpty()
             val password = credentials?.password.orEmpty()
             if (email.isEmpty() || !email.contains("@") || password.isEmpty()) {
-                showAuthorizationError(message = "Введите корректный email и пароль")
+                val error = AppException.ValidationError.InvalidForm(
+                    fields = listOf("email", "password"),
+                    message = "invalid credentials",
+                    userMessageKey = Res.string.auth_error_invalid_credentials.key,
+                )
+                scope.launch { showAuthorizationError(error) }
                 return
             }
         }
@@ -111,7 +120,7 @@ internal class AuthorizationScreenViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                showAuthorizationError(message = e.message ?: "Неизвестная ошибка")
+                showAuthorizationError(e)
             }
         }
     }
@@ -124,17 +133,17 @@ internal class AuthorizationScreenViewModel(
             navigator.navigateAndClearBackStack(TasksPageRoute)
         }
     }
-    private fun showAuthorizationError(message: String) {
-        effect.tryEmit(AuthorizationScreenEffect.ShowSnackBar(message))
+
+    private suspend fun showAuthorizationError(error: Throwable) {
+        val message = error.toUserMessage()
+        val resultMessage = userMessageOf(Res.string.auth_error_result.key)
+
+        updateEffect { AuthorizationScreenEffect.ShowSnackBar(message) }
 
         updateState { copy(
-            authResultMessage = "Ошибка авторизации. Повторите снова",
+            authResultMessage = resultMessage,
             inProgress = false,
         ) }
-    }
-
-    private fun updateState(block: AuthorizationState.() -> AuthorizationState) {
-        state.update { state -> block(state) }
     }
 
     private companion object {

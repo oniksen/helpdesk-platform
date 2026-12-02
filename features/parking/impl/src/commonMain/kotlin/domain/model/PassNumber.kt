@@ -1,12 +1,21 @@
 package domain.model
 
+import AppException
+import helpdesk_platform.features.parking.impl.generated.resources.Res
+import helpdesk_platform.features.parking.impl.generated.resources.parking_error_invalid_number
 import kotlin.jvm.JvmInline
 
 internal fun String.toPassNumber(): Result<PassNumber> {
     return try {
         Result.success(PassNumber(this))
     } catch (e: IllegalStateException) {
-        Result.failure(e)
+        Result.failure(
+            AppException.ValidationError.InvalidField(
+                field = "passNumber",
+                details = e.message ?: "invalid pass number",
+                userMessageKey = Res.string.parking_error_invalid_number.key,
+            )
+        )
     }
 }
 

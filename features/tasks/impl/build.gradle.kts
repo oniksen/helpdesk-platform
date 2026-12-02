@@ -26,6 +26,7 @@ kotlin {
             implementation(projects.features.parking.api)
             implementation(projects.features.authorization.api)
 
+            implementation(libs.kotlinx.datetime)
             implementation(libs.bundles.compose)
             implementation(libs.bundles.composeResources)
             implementation(libs.bundles.koin)
@@ -35,6 +36,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.bundles.composeUiTest)
+            implementation(libs.ktor.client.mock)
         }
         jvmTest.dependencies {
             // Desktop-рантайм нужен для запуска Compose UI-тестов на JVM.

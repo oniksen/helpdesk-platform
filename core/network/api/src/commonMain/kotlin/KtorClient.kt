@@ -14,4 +14,8 @@ interface KtorClient {
         url: String,
         destinationFilePath: String,
     ): Flow<DownloadStatus>
+
+    companion object {
+        const val DEFAULT_BASE_URL = "helpdesk.lpmti.ru"
+    }
 }

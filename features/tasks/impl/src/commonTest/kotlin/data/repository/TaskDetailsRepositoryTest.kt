@@ -1,0 +1,138 @@
+package data.repository
+
+import AppException
+import DownloadStatus
+import KtorClient
+import NetworkResult
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.test.runTest
+import domain.model.TaskDetails
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+internal class TaskDetailsRepositoryTest {
+
+    private class FakeKtorClient(engine: MockEngine) : KtorClient {
+        val client = HttpClient(engine) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+
+        override fun baseInstance(): HttpClient = client
+
+        override suspend fun downloadFileWithProgress(
+            url: String,
+            destinationFilePath: String,
+        ): Flow<DownloadStatus> = error("Не используется в тестах")
+    }
+
+    @Test
+    fun `requests task details by id in path`() = runTest {
+        val engine = MockEngine { respond(DETAILS_JSON, headers = JSON_HEADERS) }
+        val repository = TasksRepositoryImpl(FakeKtorClient(engine))
+
+        repository.loadTaskDetails(6936)
+
+        assertEquals(
+            "https://helpdesk.lpmti.ru/help-desk/v3/tasks/6936",
+            engine.requestHistory.single().url.toString(),
+            "Неверный адрес запроса деталей: ${engine.requestHistory.single().url}",
+        )
+    }
+
+    @Test
+    fun `maps successful detail response into domain model`() = runTest {
+        val engine = MockEngine { respond(DETAILS_JSON, headers = JSON_HEADERS) }
+        val repository = TasksRepositoryImpl(FakeKtorClient(engine))
+
+        val result = repository.loadTaskDetails(6936)
+
+        check(result is NetworkResult.Success<*>) { "Ожидался успешный ответ для id=6936: $result" }
+        val data = result.data as TaskDetails
+        assertEquals(6936, data.id, "Неверный ID в ответе для id=6936: $result")
+        assertEquals(18, data.serviceId, "Неверный service_id в ответе для id=6936: $result")
+        assertEquals(1, data.history.size, "Неверная история в ответе для id=6936: $result")
+    }
+
+    @Test
+    fun `returns server error for unknown task`() = runTest {
+        val engine = MockEngine {
+            respond("""{"message":"unknown_task"}""", HttpStatusCode.BadRequest, JSON_HEADERS)
+        }
+        val repository = TasksRepositoryImpl(FakeKtorClient(engine))
+
+        val result = repository.loadTaskDetails(9999)
+
+        check(result is NetworkResult.Error) { "Ожидалась ошибка для id=9999: $result" }
+        val exception = result.exception
+        check(exception is AppException.Network.ServerError) {
+            "Неверный тип ошибки для id=9999: $exception"
+        }
+        assertEquals(
+            400,
+            exception.code,
+            "Неверный код ошибки для id=9999: $exception",
+        )
+    }
+
+    @Test
+    fun `returns mapping error for detail response without id`() = runTest {
+        val engine = MockEngine { respond("""{"title":"Без ID"}""", headers = JSON_HEADERS) }
+        val repository = TasksRepositoryImpl(FakeKtorClient(engine))
+
+        val result = repository.loadTaskDetails(9999)
+
+        check(result is NetworkResult.Error) { "Ожидалась ошибка для ответа без id: $result" }
+        val exception = result.exception
+        check(exception is AppException.ValidationError.MappingFailed) {
+            "Неверный тип ошибки для ответа без id: $exception"
+        }
+        assertEquals("TaskDetailsDto.id", exception.field, "Неверное поле ошибки: $exception")
+    }
+
+    private companion object {
+        val JSON_HEADERS = headersOf("Content-Type" to listOf("application/json"))
+
+        val DETAILS_JSON = """
+            {
+              "id": 6936,
+              "title": "\"Дизайн парк\"",
+              "description": "1 корп, 2 эт, в коридоре, возле офиса № 203, моргает лампа, необходимо заменить, с собой взять лестницу.",
+              "date_create": "30.11.2026 11:11:33",
+              "date_close": null,
+              "service_id": 18,
+              "initiator": "Александра",
+              "contacts": ["8-953-356-03-97"],
+              "building": 221,
+              "floor": "2",
+              "room": null,
+              "status": "ACCEPTED",
+              "commercial": false,
+              "category": "CURRENT",
+              "statuses": {
+                "assigned_users": [],
+                "in_progress_users": [39],
+                "completed_users": []
+              },
+              "history": [
+                {
+                  "user_id": 39,
+                  "assigned": [],
+                  "in_progress": ["2026-11-30 11:40:15"],
+                  "completed": []
+                }
+              ],
+              "reopen": { "reopen_count": null, "reopen_history": [] },
+              "rework": { "rework_count": null, "rework_history": [] },
+              "reject": { "reject_count": null, "reject_history": [] }
+            }
+        """.trimIndent()
+    }
+}

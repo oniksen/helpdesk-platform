@@ -6,6 +6,7 @@ import AuthSession
 import AuthorizationScreenRoute
 import BaseViewModel
 import CurrentChannelProvider
+import ErrorTextMapper
 import domain.intent.SettingsIntent
 import kotlinx.coroutines.launch
 import login.LoginMode
@@ -19,7 +20,8 @@ internal class SettingsScreenViewModel(
     private val navigator: AppNavigator,
     private val loginStrategy: LoginStrategy,
     private val authSession: AuthSession,
-): BaseViewModel<SettingsUiState, SettingsEffect>(SettingsUiState()) {
+    errorTextMapper: ErrorTextMapper,
+): BaseViewModel<SettingsUiState, SettingsEffect>(SettingsUiState(), errorTextMapper) {
     init {
         val appVersion = appVersionProvider.provide()
         val currentChannel = currentChannelProvider.provide()

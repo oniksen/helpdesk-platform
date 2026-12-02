@@ -25,6 +25,7 @@ import presentation.effect.TasksPageEffect
 import presentation.screen.LocalTasksPageActions
 import presentation.screen.shared.bars.AnimatedTabBar
 import presentation.screen.shared.card.TaskItemCard
+import presentation.screen.shared.errors.ListLoadErrorText
 import presentation.state.TasksPageState
 import utils.ListPosition
 
@@ -86,14 +87,20 @@ internal fun TasksPageContentCompact(
                     contentAlignment = Alignment.Center
                 ) {
                     when(Tabs.entries[page]) {
-                        Tabs.Current -> TasksList(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                            list = state.currentList,
-                            hasNextPage = state.hasNextPage,
-                            onLastVisibleIndexChange = { index -> actions.changeLastVisibleIndex(index) }
-                        )
+                        Tabs.Current -> {
+                            if (!state.listError.isNullOrEmpty()) {
+                                ListLoadErrorText(state.listError)
+                            } else {
+                                TasksList(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
+                                    list = state.currentList,
+                                    hasNextPage = state.hasNextPage,
+                                    onLastVisibleIndexChange = { index -> actions.changeLastVisibleIndex(index) }
+                                )
+                            }
+                        }
                         else -> {
                             Text(
                                 text = "В разработке",

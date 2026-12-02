@@ -98,6 +98,7 @@ internal class TasksPageViewModel(
                         copy(
                             currentList = actualEntities,
                             hasNextPage = result.pagination.hasNext,
+                            listError = null,
                         )
                     }
                 }
@@ -111,9 +112,13 @@ internal class TasksPageViewModel(
             )
         }
 
+
         // TasksException не исправляются повторным запросом, поэтому полинг отключаем.
         if (error is AppException.TasksException) {
             pollingJob?.cancel()
+            updateState { copy(
+                listError = "Ошибка загрузки списка"
+            ) }
         }
     }
 

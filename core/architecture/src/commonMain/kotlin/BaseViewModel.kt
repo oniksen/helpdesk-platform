@@ -22,10 +22,22 @@ abstract class BaseViewModel<State, Effect>(
             onBufferOverflow = BufferOverflow.DROP_OLDEST
         )
 
+    /**
+     * Отправить новое [State] состояние в UI.
+     *
+     * @param block Использовать только для конструирования объекта, без чтения и записи
+     * какого-либо mutable состояния ViewModel. Только в этом случае метод действительно потокобезопасен.
+     * */
     protected fun updateState(block: State.() -> State) {
         uiState.update { block(uiState.value) }
     }
 
+    /**
+     * Отправить новое [Effect] состояние в UI.
+     *
+     * @param block Использовать только для конструирования объекта, без чтения и записи
+     * какого-либо mutable состояния ViewModel. Только в этом случае метод действительно потокобезопасен.
+     * */
     protected fun updateEffect(block: () -> Effect) {
         effect.tryEmit(block())
     }

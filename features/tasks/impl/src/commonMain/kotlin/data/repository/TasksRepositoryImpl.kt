@@ -1,5 +1,6 @@
 package data.repository
 
+import AppException
 import KtorClient
 import NetworkResult
 import data.dto.ErrorBody
@@ -19,6 +20,7 @@ import domain.model.TasksPage
 import io.ktor.client.call.*
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.*
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.*
 import safeNetworkCall
 import utils.toJsonString
@@ -56,17 +58,7 @@ internal class TasksRepositoryImpl(
             }
 
             if (rawResponse.status == HttpStatusCode.BadRequest) {
-                val errorCode = try {
-                    rawResponse.body<ErrorBody>().message
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
-                }
-                throw when (errorCode) {
-                    "incorrect_prop" -> AppException.TasksException.ListIncorrectPaginationProp()
-                    else -> AppException.TasksException.ListIncorrectProp()
-                }
+                throw badRequestException(readBadRequestCode(rawResponse))
             }
 
             if (!rawResponse.status.isSuccess()) {
@@ -78,6 +70,20 @@ internal class TasksRepositoryImpl(
 
             rawResponse.body<TasksPageDto>().toDomain(meta = tasksMeta ?: TasksMeta.EMPTY)
         }
+    }
+
+    private suspend fun readBadRequestCode(rawResponse: HttpResponse): String? =
+        try {
+            rawResponse.body<ErrorBody>().message
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun badRequestException(errorCode: String?): AppException = when (errorCode) {
+        "incorrect_prop" -> AppException.TasksException.ListIncorrectPaginationProp()
+        else -> AppException.TasksException.ListIncorrectProp()
     }
 
     override suspend fun loadTaskDetails(taskId: Int): NetworkResult<TaskDetails> {

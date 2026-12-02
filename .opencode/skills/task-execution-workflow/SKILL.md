@@ -1,6 +1,6 @@
 ---
 name: task-execution-workflow
-description: Workflow for implementing a task: agree on a design document, choose execution mode (native vs sub-agents) and review cadence, create a branch, execute with a live TODO list, and optionally delete the design doc. Use when the user asks to implement a feature, fix, or task, or to write a design document / plan.
+description: Use when the user asks to write, refine, extend, continue, re-scope, split into tasks, or execute a design document or plan — including one already created by brainstorming, writing-plans, plan mode, or another skill. Also use when the user asks to implement a feature, fix, or task. Applies to plan and design-document files such as docs/plans/* and .opencode/plans/*. Trigger phrases: "дизайн-документ", "план", "ТЗ", "доработай документ", "обнови план", "продолжим по документу", "разбей на задачи", "design doc", "plan", "implement this".
 ---
 
 # Исполнение задачи: дизайн-документ, запуск и ведение TODO

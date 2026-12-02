@@ -1,4 +1,14 @@
 <resources>
     <string name="auth_screen_title">Авторизация</string>
     <string name="auth_repeat_action">Повторить</string>
+    <string name="auth_error_no_internet">Нет подключения к интернету</string>
+    <string name="auth_error_timeout">Время ожидания истекло</string>
+    <string name="auth_error_server">Сервис временно недоступен</string>
+    <string name="auth_error_max_unavailable">Авторизация через MAX недоступна</string>
+    <string name="auth_error_incorrect_credentials">Неверный логин или пароль</string>
+    <string name="auth_error_session_expired">Срок действия сессии истёк</string>
+    <string name="auth_error_invalid_credentials">Введите корректный email и пароль</string>
+    <string name="auth_error_restore_failed">Не удалось восстановить сессию</string>
+    <string name="auth_error_result">Ошибка авторизации. Повторите снова</string>
+    <string name="auth_error_unknown">Не удалось выполнить авторизацию</string>
 </resources>

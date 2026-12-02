@@ -1,0 +1,11 @@
+<resources>
+    <string name="update_error_no_internet">Нет подключения к интернету</string>
+    <string name="update_error_timeout">Время ожидания истекло</string>
+    <string name="update_error_server">Сервис временно недоступен</string>
+    <string name="update_error_manifest">Не удалось проверить обновление</string>
+    <string name="update_error_platform_not_ready">Платформа не готова к установке: установка не может завершиться</string>
+    <string name="update_error_push_failed">Не удалось передать сборку платформе</string>
+    <string name="update_error_reload_failed">Установка завершена, но приложение не переключилось на новую сборку. Обновите страницу вручную.</string>
+    <string name="update_error_result">Ошибка обновления. Повторите снова</string>
+    <string name="update_error_unknown">Не удалось установить обновление</string>
+</resources>

@@ -7,6 +7,7 @@ import AuthResponse
 import AuthSession
 import AuthorizationScreenRoute
 import CurrentChannelProvider
+import ErrorTextMapper
 import androidx.navigation3.runtime.NavKey
 import auth.AuthData
 import domain.intent.SettingsIntent
@@ -114,7 +115,18 @@ class SettingsScreenViewModelTest {
         navigator = navigator,
         loginStrategy = FakeLoginStrategy(mode),
         authSession = session,
+        errorTextMapper = FakeErrorTextMapper(),
     )
+
+    private class FakeErrorTextMapper : ErrorTextMapper {
+        override suspend fun map(error: Throwable): String = UNKNOWN_ERROR_MESSAGE
+
+        override suspend fun map(userMessageKey: String): String = UNKNOWN_ERROR_MESSAGE
+
+        private companion object {
+            const val UNKNOWN_ERROR_MESSAGE = "Не удалось выполнить операцию"
+        }
+    }
 
     private class FakeAppVersionProvider : AppVersionProvider {
         override fun provide(): AppVersion = AppVersion(0, 3, 0, AppVersion.Stage.Alpha, 4)

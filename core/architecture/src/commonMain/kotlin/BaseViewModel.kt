@@ -8,8 +8,16 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
+/**
+ * Базовая ViewModel с состоянием и одноразовыми эффектами.
+ *
+ * @param initialState Начальное состояние экрана.
+ * @param errorTextMapper Резолвер пользовательских текстов ошибок, принадлежащий фиче.
+ * Через него ViewModel получает готовый текст для UI и не работает с ресурсами напрямую.
+ */
 abstract class BaseViewModel<State, Effect>(
     private val initialState: State,
+    protected val errorTextMapper: ErrorTextMapper,
 ) {
     protected val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
@@ -42,8 +50,25 @@ abstract class BaseViewModel<State, Effect>(
         effect.tryEmit(block())
     }
 
-    protected fun <T> NetworkResult<T>.getResultOrSendEffect(
-        callableError: (AppException) -> Unit,
+    /**
+     * Преобразовать [Throwable] в пользовательский текст через [errorTextMapper].
+     */
+    protected suspend fun Throwable.toUserMessage(): String = errorTextMapper.map(this)
+
+    /**
+     * Получить пользовательский текст по ключу ресурса [userMessageKey].
+     */
+    protected suspend fun userMessageOf(userMessageKey: String): String =
+        errorTextMapper.map(userMessageKey)
+
+    /**
+     * Вернуть данные успешного ответа либо обработать ошибку и вернуть `null`.
+     *
+     * @param callableError Вызывается при [NetworkResult.Error] с полученным [AppException].
+     * Тип ошибки сохраняется, чтобы ViewModel могла различать критические и некритические ошибки.
+     */
+    protected suspend fun <T> NetworkResult<T>.getResultOrSendEffect(
+        callableError: suspend (AppException) -> Unit,
     ): T? {
         return when (this) {
             is NetworkResult.Success -> this.data

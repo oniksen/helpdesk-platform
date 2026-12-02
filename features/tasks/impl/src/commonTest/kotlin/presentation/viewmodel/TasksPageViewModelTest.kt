@@ -2,6 +2,7 @@ package presentation.viewmodel
 
 import AppException
 import AppNavigator
+import ErrorTextMapper
 import NetworkResult
 import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepository
@@ -17,7 +18,6 @@ import domain.model.TasksPage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
@@ -87,7 +87,7 @@ internal class TasksPageViewModelTest {
     ) { viewModel, repository ->
         runCurrent()
 
-        assertNotNull(viewModel.uiState.value.listError, "Критическая ошибка должна попасть в состояние")
+        assertNotNull(viewModel.uiState.value.listCriticalError, "Критическая ошибка должна попасть в состояние")
         val callsAfterError = repository.requestedPages.size
 
         advanceTimeBy(10_000)
@@ -115,7 +115,7 @@ internal class TasksPageViewModelTest {
         viewModel.sendIntent(TasksPageIntent.LastVisibleIndexChanged(LAST_INDEX_OF_FIRST_PAGE))
         runCurrent()
 
-        assertNotNull(viewModel.uiState.value.listError, "400 на второй странице должен включать предупреждение")
+        assertNotNull(viewModel.uiState.value.listCriticalError, "400 на второй странице должен включать предупреждение")
         val callsAfterError = repository.requestedPages.size
 
         advanceTimeBy(10_000)
@@ -145,7 +145,7 @@ internal class TasksPageViewModelTest {
         runCurrent()
 
         assertEquals(10, viewModel.uiState.value.currentList.size, "Загруженные задачи должны остаться")
-        assertNull(viewModel.uiState.value.listError, "Некритичная ошибка не должна включать предупреждение")
+        assertNull(viewModel.uiState.value.listCriticalError, "Некритичная ошибка не должна включать предупреждение")
         assertTrue(
             effects.filterIsInstance<TasksPageEffect.ShowSnackBar>()
                 .any { it.message == "Нет подключения к интернету" },
@@ -162,7 +162,7 @@ internal class TasksPageViewModelTest {
         val effects = collectEffects(viewModel)
         runCurrent()
 
-        assertNull(viewModel.uiState.value.listError, "Пустой список не является ошибкой")
+        assertNull(viewModel.uiState.value.listCriticalError, "Пустой список не является ошибкой")
         assertTrue(effects.isEmpty(), "Пустой список не должен показывать snackbar")
         val callsAfterFirstPage = repository.requestedPages.size
 
@@ -188,7 +188,7 @@ internal class TasksPageViewModelTest {
         val effects = collectEffects(viewModel)
         runCurrent()
 
-        assertNull(viewModel.uiState.value.listError, "Сетевая ошибка не должна включать предупреждение")
+        assertNull(viewModel.uiState.value.listCriticalError, "Сетевая ошибка не должна включать предупреждение")
         assertEquals(listOf("Нет подключения к интернету"), effects.snackbarMessages())
 
         val callsAfterError = repository.requestedPages.size
@@ -209,7 +209,7 @@ internal class TasksPageViewModelTest {
         val effects = collectEffects(viewModel)
         runCurrent()
 
-        assertNull(viewModel.uiState.value.listError, "5xx не должна включать предупреждение")
+        assertNull(viewModel.uiState.value.listCriticalError, "5xx не должна включать предупреждение")
         assertEquals(listOf("Сервис временно недоступен"), effects.snackbarMessages())
 
         val callsAfterError = repository.requestedPages.size
@@ -236,7 +236,7 @@ internal class TasksPageViewModelTest {
         runCurrent()
 
         assertEquals(10, viewModel.uiState.value.currentList.size, "Первая страница должна остаться")
-        assertNull(viewModel.uiState.value.listError)
+        assertNull(viewModel.uiState.value.listCriticalError)
         assertEquals(listOf("Нет подключения к интернету"), effects.snackbarMessages())
 
         advanceTimeBy(5_000)
@@ -329,7 +329,7 @@ internal class TasksPageViewModelTest {
         runCurrent()
 
         assertEquals(listOf("Сервис временно недоступен"), effects.snackbarMessages())
-        assertNull(viewModel.uiState.value.listError, "Ошибка метаданных не должна скрывать список")
+        assertNull(viewModel.uiState.value.listCriticalError, "Ошибка метаданных не должна скрывать список")
         assertEquals(10, viewModel.uiState.value.currentList.size, "Список должен загрузиться независимо от метаданных")
     }
 
@@ -350,12 +350,12 @@ internal class TasksPageViewModelTest {
 
             viewModel.sendIntent(TasksPageIntent.LastVisibleIndexChanged(LAST_INDEX_OF_FIRST_PAGE))
             runCurrent()
-            assertNotNull(viewModel.uiState.value.listError, "400 на второй странице должен включить предупреждение")
+            assertNotNull(viewModel.uiState.value.listCriticalError, "400 на второй странице должен включить предупреждение")
 
             firstPageResult.complete(NetworkResult.Success(tasksPage(1)))
             runCurrent()
 
-            assertNotNull(viewModel.uiState.value.listError, "Поздний успех не должен сбрасывать критическую ошибку")
+            assertNotNull(viewModel.uiState.value.listCriticalError, "Поздний успех не должен сбрасывать критическую ошибку")
             assertTrue(viewModel.uiState.value.currentList.isEmpty(), "Поздний успех не должен возвращать список")
         }
     }
@@ -377,7 +377,7 @@ internal class TasksPageViewModelTest {
         runCurrent()
 
         assertEquals(10, viewModel.uiState.value.currentList.size, "Первая страница должна остаться")
-        assertNull(viewModel.uiState.value.listError, "Пустая следующая страница не является ошибкой")
+        assertNull(viewModel.uiState.value.listCriticalError, "Пустая следующая страница не является ошибкой")
         assertTrue(effects.isEmpty(), "Пустая следующая страница не должна показывать snackbar")
     }
 
@@ -399,6 +399,7 @@ internal class TasksPageViewModelTest {
         return TasksPageViewModel(
             tasksRepository = repository,
             navigator = NoopAppNavigator,
+            errorTextMapper = FakeErrorTextMapper(),
             dispatcher = dispatcher,
         )
     }
@@ -454,6 +455,21 @@ internal class TasksPageViewModelTest {
 
     private fun List<TasksPageEffect>.snackbarMessages(): List<String> =
         filterIsInstance<TasksPageEffect.ShowSnackBar>().map { it.message }
+
+    /**
+     * Повторяет ожидаемые в тестах тексты без загрузки compose-ресурсов.
+     */
+    private class FakeErrorTextMapper : ErrorTextMapper {
+        override suspend fun map(error: Throwable): String = when (error) {
+            is AppException.TasksException -> "Не удалось загрузить список задач"
+            is AppException.Network.NoInternet -> "Нет подключения к интернету"
+            is AppException.Network.Timeout -> "Время ожидания истекло"
+            is AppException.Network.ServerError -> "Сервис временно недоступен"
+            else -> "Не удалось загрузить задачи"
+        }
+
+        override suspend fun map(userMessageKey: String): String = "Не удалось загрузить список задач"
+    }
 
     private class FakeTasksRepository(
         private val metaResult: NetworkResult<TasksMeta> = NetworkResult.Success(TasksMeta.EMPTY),

@@ -9,7 +9,7 @@ import utils.previewPageData
 private fun PreviewState() {
     previewPageData {
         updateState { copy(
-            listError = PreviewBuilder.DEFAULT_LIST_PREVIEW_ERROR
+            listCriticalError = PreviewBuilder.DEFAULT_LIST_PREVIEW_ERROR
         ) }
     }.let { (state, effect) ->
         TasksPageContentCompact(state = state, effect = effect)

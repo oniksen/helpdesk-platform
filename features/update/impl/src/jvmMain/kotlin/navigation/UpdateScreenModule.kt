@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
+import presentation.error.UpdateErrorMessageMapper
 import presentation.screen.UpdateScreen
 import presentation.viewmodel.UpdateScreenViewModel
 
@@ -28,6 +29,7 @@ class UpdateScreenModule : RootNavModule {
             navigator = navigator,
             updater = koinInject(),
             isUpdateSkippable = { true },
+            errorTextMapper = UpdateErrorMessageMapper(),
         )
 
         UpdateScreen(

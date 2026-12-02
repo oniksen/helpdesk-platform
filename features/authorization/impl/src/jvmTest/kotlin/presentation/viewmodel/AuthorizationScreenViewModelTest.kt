@@ -1,10 +1,14 @@
 package presentation.viewmodel
 
+import AppException
 import AppNavigator
 import AuthResponse
 import Authorization
+import ErrorTextMapper
 import androidx.navigation3.runtime.NavKey
 import auth.AuthData
+import helpdesk_platform.features.authorization.impl.generated.resources.Res
+import helpdesk_platform.features.authorization.impl.generated.resources.auth_error_restore_failed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -54,14 +58,15 @@ class AuthorizationScreenViewModelTest {
                 navigator = navigator,
                 authorizer = FakeAuthorization(restoreResult = true),
                 loginStrategy = FakeLoginStrategy(),
+                errorTextMapper = FakeErrorTextMapper(),
             )
 
             advanceTimeBy(999)
             runCurrent()
 
-            assertEquals("Сессия восстановлена", viewModel.state.value.authResultMessage)
+            assertEquals("Сессия восстановлена", viewModel.uiState.value.authResultMessage)
             assertTrue(
-                viewModel.state.value.inProgress,
+                viewModel.uiState.value.inProgress,
                 "Форма входа не должна появляться до перехода на задачи",
             )
             assertEquals(0, navigator.routes.size, "Переход на задачи ещё не должен быть выполнен")
@@ -84,14 +89,15 @@ class AuthorizationScreenViewModelTest {
                 navigator = navigator,
                 authorizer = FakeAuthorization(hangOnRestore = true),
                 loginStrategy = FakeLoginStrategy(),
+                errorTextMapper = FakeErrorTextMapper(),
             )
 
-            assertTrue(viewModel.state.value.inProgress, "Пока идёт восстановление, должна быть загрузка")
+            assertTrue(viewModel.uiState.value.inProgress, "Пока идёт восстановление, должна быть загрузка")
 
             advanceTimeBy(10_000)
             runCurrent()
 
-            assertFalse(viewModel.state.value.inProgress, "После таймаута должна появиться форма входа")
+            assertFalse(viewModel.uiState.value.inProgress, "После таймаута должна появиться форма входа")
             assertEquals(0, navigator.routes.size, "При неудачном восстановлении переход не нужен")
         } finally {
             Dispatchers.resetMain()
@@ -148,7 +154,29 @@ class AuthorizationScreenViewModelTest {
         }
     }
 
+    private class FakeErrorTextMapper : ErrorTextMapper {
+        override suspend fun map(error: Throwable): String = when (error) {
+            is AppException.Unknown ->
+                if (error.userMessageKey == Res.string.auth_error_restore_failed.key) {
+                    RESTORE_FAILED
+                } else {
+                    UNKNOWN
+                }
+            is AppException.Network.NoInternet -> NO_INTERNET
+            is AppException.LoginError.IncorrectCredentials -> INCORRECT_CREDENTIALS
+            else -> UNKNOWN
+        }
+
+        override suspend fun map(userMessageKey: String): String = AUTHORIZATION_ERROR
+    }
+
     private companion object {
+        const val RESTORE_FAILED = "Не удалось восстановить сессию"
+        const val NO_INTERNET = "Нет подключения к интернету"
+        const val INCORRECT_CREDENTIALS = "Неверный логин или пароль"
+        const val UNKNOWN = "Не удалось выполнить авторизацию"
+        const val AUTHORIZATION_ERROR = "Ошибка авторизации. Повторите снова"
+
         val userData = UserData(
             id = 42,
             name = "Иван",

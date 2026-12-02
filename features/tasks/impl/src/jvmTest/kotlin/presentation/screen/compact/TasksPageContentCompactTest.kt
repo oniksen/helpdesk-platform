@@ -34,7 +34,7 @@ import kotlin.test.Test
  * не поднимается. Проверяется при этом общий код из commonMain.
  */
 @OptIn(ExperimentalTestApi::class)
-class TasksPageContentCompactTest {
+internal class TasksPageContentCompactTest {
 
     @Test
     fun `shows the warning instead of the task list on a critical error`() = runComposeUiTest {
@@ -43,7 +43,7 @@ class TasksPageContentCompactTest {
                 state = TasksPageState(
                     currentList = listOf(task),
                     hasNextPage = false,
-                    listError = LIST_ERROR,
+                    listCriticalError = LIST_ERROR,
                 ),
                 effect = MutableSharedFlow(),
             )
@@ -59,7 +59,7 @@ class TasksPageContentCompactTest {
     fun `shows the error description in a snackbar`() = runComposeUiTest {
         val effect = MutableSharedFlow<TasksPageEffect>(extraBufferCapacity = 1)
         setContent {
-            TasksScreen(state = TasksPageState(listError = LIST_ERROR), effect = effect)
+            TasksScreen(state = TasksPageState(listCriticalError = LIST_ERROR), effect = effect)
         }
 
         // Ждём, пока LaunchedEffect подпишется на поток эффектов, иначе emit потеряется.
@@ -112,7 +112,7 @@ class TasksPageContentCompactTest {
                 state = TasksPageState(
                     currentList = listOf(task),
                     hasNextPage = true,
-                    listError = LIST_ERROR,
+                    listCriticalError = LIST_ERROR,
                 ),
                 effect = MutableSharedFlow(),
             )

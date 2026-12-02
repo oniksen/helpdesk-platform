@@ -40,6 +40,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.koin.test.KoinTest
 import org.koin.test.get
+import presentation.error.TasksErrorMessageMapper
 import presentation.screen.compact.TASKS_LIST_TEST_TAG
 import presentation.viewmodel.TasksPageViewModel
 import kotlin.test.AfterTest
@@ -58,7 +59,7 @@ import kotlin.test.assertEquals
  * инициализации WASM-рантайма Skiko, который в браузерном тестовом окружении
  * не поднимается. Проверяется при этом общий код из commonMain.
  */
-class TasksPaginationUiTest : KoinTest {
+internal class TasksPaginationUiTest : KoinTest {
 
     private lateinit var requested: MutableStateFlow<List<Int>>
     private lateinit var mockRepository: TasksRepository
@@ -89,7 +90,7 @@ class TasksPaginationUiTest : KoinTest {
                 module {
                     single<TasksRepository> { mockRepository }
                     single<AppNavigator> { NoopAppNavigator }
-                    factory { TasksPageViewModel(get(), get()) }
+                    factory { TasksPageViewModel(get(), get(), TasksErrorMessageMapper()) }
                 }
             )
         }

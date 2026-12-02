@@ -39,6 +39,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.koin.test.KoinTest
 import org.koin.test.get
+import presentation.error.TasksErrorMessageMapper
 import presentation.screen.compact.TASKS_LIST_TEST_TAG
 import presentation.screen.compact.TASKS_LOADING_TEST_TAG
 import presentation.screen.shared.errors.LIST_LOAD_ERROR_TEST_TAG
@@ -70,7 +71,7 @@ internal class TasksPageErrorUiTest : KoinTest {
                 module {
                     single<TasksRepository> { repository }
                     single<AppNavigator> { NoopAppNavigator }
-                    factory { TasksPageViewModel(get(), get(), dispatcher) }
+                    factory { TasksPageViewModel(get(), get(), TasksErrorMessageMapper(), dispatcher) }
                 },
             )
         }

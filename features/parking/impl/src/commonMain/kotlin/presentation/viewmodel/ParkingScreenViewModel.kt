@@ -2,6 +2,7 @@ package presentation.viewmodel
 
 import QrCodeScanner
 import QrCodeScannerResult
+import ErrorTextMapper
 import domain.intent.ParkingScreenIntent
 import domain.model.toPassNumber
 import kotlinx.coroutines.*
@@ -9,13 +10,13 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.*
 import helpdesk_platform.features.parking.impl.generated.resources.Res
 import helpdesk_platform.features.parking.impl.generated.resources.parking_scan_max_unavailable
-import org.jetbrains.compose.resources.getString
 import presentation.effect.ParkingScreenEffect
 import presentation.state.ParkingScreenState
 import presentation.state.PassInputState
 
 class ParkingScreenViewModel(
     private val qrCodeScanner: QrCodeScanner,
+    private val errorTextMapper: ErrorTextMapper,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -45,7 +46,8 @@ class ParkingScreenViewModel(
             withContext(Dispatchers.Main) {
                 when (result) {
                     is QrCodeScannerResult.Error -> {
-                        updateState { copy(passError = result.cause.message) }
+                        val message = errorTextMapper.map(result.cause)
+                        updateState { copy(passError = message) }
                     }
                     is QrCodeScannerResult.Success -> {
                         result.value.toPassNumber()
@@ -53,15 +55,17 @@ class ParkingScreenViewModel(
                                 updateState { copy(passError = null, passNumber = it.number) }
                             }
                             .onFailure {
-                                updateState { copy(passError = it.message) }
+                                val message = errorTextMapper.map(it)
+                                updateState { copy(passError = message) }
                             }
                     }
                     is QrCodeScannerResult.Unavailable -> {
                         resetScannerResult()
                         // Вызвать Snackbar.
+                        val message = errorTextMapper.map(Res.string.parking_scan_max_unavailable.key)
                         effect.tryEmit(
                             value = ParkingScreenEffect.ShowSnackBar(
-                                message = getString(Res.string.parking_scan_max_unavailable)
+                                message = message
                             )
                         )
                     }
@@ -101,9 +105,10 @@ class ParkingScreenViewModel(
                     }
                 }
                 .onFailure {
+                    val message = errorTextMapper.map(it)
                     updateState {
                         copy(
-                            passError = it.message,
+                            passError = message,
                             passInputState = PassInputState.Idle
                         )
                     }

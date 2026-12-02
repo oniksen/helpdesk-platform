@@ -18,7 +18,7 @@ val LocalUpdateActions = staticCompositionLocalOf<UpdateScreenActions> {
 internal fun UpdateScreen(
     viewModel: UpdateScreenViewModel,
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.uiState.collectAsState()
     val effect = viewModel.effect
     val actions = UpdateScreenActions(
         startUpdate = { viewModel.sendIntent(UpdateScreenIntent.StartUpdate) }

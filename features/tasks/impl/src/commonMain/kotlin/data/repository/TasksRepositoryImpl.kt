@@ -20,6 +20,9 @@ import domain.model.TasksPage
 import io.ktor.client.call.*
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.*
+import helpdesk_platform.features.tasks.impl.generated.resources.Res
+import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_invalid_pagination
+import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_invalid_props
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.*
 import safeNetworkCall
@@ -82,8 +85,12 @@ internal class TasksRepositoryImpl(
         }
 
     private fun badRequestException(errorCode: String?): AppException = when (errorCode) {
-        "incorrect_prop" -> AppException.TasksException.ListIncorrectPaginationProp()
-        else -> AppException.TasksException.ListIncorrectProp()
+        "incorrect_prop" -> AppException.TasksException.ListIncorrectPaginationProp(
+            userMessageKey = Res.string.tasks_error_invalid_pagination.key,
+        )
+        else -> AppException.TasksException.ListIncorrectProp(
+            userMessageKey = Res.string.tasks_error_invalid_props.key,
+        )
     }
 
     override suspend fun loadTaskDetails(taskId: Int): NetworkResult<TaskDetails> {

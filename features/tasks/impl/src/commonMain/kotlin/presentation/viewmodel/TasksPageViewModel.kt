@@ -3,6 +3,7 @@ package presentation.viewmodel
 import AppException
 import AppNavigator
 import BaseViewModel
+import ErrorTextMapper
 import data.repository.TasksRepository
 import domain.intent.TasksPageIntent
 import domain.model.Filters
@@ -11,6 +12,8 @@ import domain.model.Sort
 import domain.model.SortParam
 import domain.model.TaskModel
 import domain.model.TasksPage
+import helpdesk_platform.features.tasks.impl.generated.resources.Res
+import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_critical_list
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -36,8 +39,9 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class TasksPageViewModel(
     private val tasksRepository: TasksRepository,
     private val navigator: AppNavigator,
+    errorTextMapper: ErrorTextMapper,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-): BaseViewModel<TasksPageState, TasksPageEffect>(TasksPageState()) {
+): BaseViewModel<TasksPageState, TasksPageEffect>(TasksPageState(), errorTextMapper) {
     /** Кэш самих объектов. */
     private val entityCache: MutableMap<Long, TaskModel> = HashMap()
     private val filterCache: MutableMap<Int, MutableList<Long>> = HashMap()
@@ -92,10 +96,10 @@ internal class TasksPageViewModel(
                 filters = filters,
                 sort = sort,
             )
-                .getResultOrSendEffect { error -> onPageLoadError(error) }
+                .getResultOrSendEffect { error -> onPageLoadCriticalError(error) }
                 ?.let { result ->
                     // Поздний успешный ответ не должен стирать критическую ошибку.
-                    if (uiState.value.listError != null) return@let
+                    if (uiState.value.listCriticalError != null) return@let
 
                     lastShownErrorMessage.value = null
                     onDataLoaded(filters, page, result)
@@ -107,28 +111,29 @@ internal class TasksPageViewModel(
                         copy(
                             currentList = actualEntities,
                             hasNextPage = result.pagination.hasNext,
-                            listError = null,
+                            listCriticalError = null,
                         )
                     }
                 }
         }
     }
 
-    private fun onPageLoadError(error: AppException) {
-        if (uiState.value.listError != null) return
+    private suspend fun onPageLoadCriticalError(error: AppException) {
+        if (uiState.value.listCriticalError != null) return
 
         showSnackBar(error.toUserMessage())
 
         // TasksException не исправляются повторным запросом, поэтому полинг отключаем.
         if (error is AppException.TasksException) {
             pollingJob?.cancel()
+            val criticalMessage = userMessageOf(Res.string.tasks_error_critical_list.key)
             updateState {
-                copy(listError = CRITICAL_LIST_ERROR_MESSAGE)
+                copy(listCriticalError = criticalMessage)
             }
         }
     }
 
-    private fun onTasksMetaError(error: AppException) {
+    private suspend fun onTasksMetaError(error: AppException) {
         showSnackBar(error.toUserMessage())
     }
 
@@ -140,14 +145,6 @@ internal class TasksPageViewModel(
         updateEffect {
             TasksPageEffect.ShowSnackBar(message = message)
         }
-    }
-
-    private fun AppException.toUserMessage(): String = when (this) {
-        is AppException.TasksException -> CRITICAL_LIST_ERROR_MESSAGE
-        is AppException.Network.NoInternet -> "Нет подключения к интернету"
-        is AppException.Network.Timeout -> "Время ожидания истекло"
-        is AppException.Network.ServerError -> "Сервис временно недоступен"
-        else -> "Не удалось загрузить задачи"
     }
 
     /** Обновить данные в кэше. */
@@ -196,6 +193,5 @@ internal class TasksPageViewModel(
 
     private companion object {
         const val PAGE_THRESHOLD = 3
-        const val CRITICAL_LIST_ERROR_MESSAGE = "Не удалось загрузить список задач"
     }
 }

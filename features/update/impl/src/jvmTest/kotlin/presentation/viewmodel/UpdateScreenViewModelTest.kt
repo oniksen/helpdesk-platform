@@ -4,6 +4,7 @@ import AppNavigator
 import AppUpdater
 import AppException
 import CANARY_WEB_BUILD_URL
+import ErrorTextMapper
 import UpdateDecision
 import dev.mokkery.MockMode.autoUnit
 import dev.mokkery.answering.returns
@@ -64,7 +65,7 @@ class UpdateScreenViewModelTest {
         verifySuspend(not) { updater.getCachedBuild(any()) }
         verifySuspend(not) { updater.downloadAndUnpack(any(), any()) }
         assertEquals(1, installs.count, "Установка должна завершиться ровно один раз")
-        assertEquals(UpdateState(), viewModel.state.value, "Пропуск обновления не должен менять состояние экрана")
+        assertEquals(UpdateState(), viewModel.uiState.value, "Пропуск обновления не должен менять состояние экрана")
     }
 
     @Test
@@ -219,7 +220,7 @@ class UpdateScreenViewModelTest {
 
         advanceUntilIdle()
 
-        assertError(viewModel, DOWNLOAD_ERROR.message!!)
+        assertError(viewModel, "Не удалось установить обновление")
     }
 
     @Test
@@ -324,6 +325,7 @@ class UpdateScreenViewModelTest {
         updater: AppUpdater,
         isUpdateSkippable: () -> Boolean,
         dispatcher: CoroutineDispatcher,
+        errorTextMapper: ErrorTextMapper = FakeErrorTextMapper(),
         registerServiceWorker: suspend () -> Boolean = { true },
         pushBuild: suspend (url: String, files: Map<String, ByteArray>) -> Boolean = { _, _ -> true },
         finishInstall: suspend () -> FinishInstallResult = { FinishInstallResult.Reloaded },
@@ -331,6 +333,7 @@ class UpdateScreenViewModelTest {
         navigator = mock<AppNavigator>(autoUnit),
         updater = updater,
         isUpdateSkippable = isUpdateSkippable,
+        errorTextMapper = errorTextMapper,
         registerServiceWorker = registerServiceWorker,
         pushBuild = pushBuild,
         finishInstall = finishInstall,
@@ -350,14 +353,14 @@ class UpdateScreenViewModelTest {
     }
 
     private fun assertSuccess(viewModel: UpdateScreenViewModel) {
-        val state = viewModel.state.value
+        val state = viewModel.uiState.value
         assertEquals(UpdateStatus.Success, state.status, "Ожидался успешный статус установки: $state")
         assertEquals(SUCCESS_MESSAGE, state.message, "Неверное сообщение об успешной установке: $state")
         assertFalse(state.inProgress, "После установки индикатор должен быть выключен: $state")
     }
 
     private fun assertError(viewModel: UpdateScreenViewModel, expectedSnackBar: String) {
-        val state = viewModel.state.value
+        val state = viewModel.uiState.value
         assertEquals(UpdateStatus.Error, state.status, "Ожидался ошибочный статус: $state")
         assertEquals(ERROR_MESSAGE, state.message, "Неверное сообщение об ошибке: $state")
         assertFalse(state.inProgress, "После ошибки индикатор должен быть выключен: $state")
@@ -366,6 +369,30 @@ class UpdateScreenViewModelTest {
             viewModel.effect.replayCache,
             "Ожидался snackbar с текстом ошибки",
         )
+    }
+
+    /**
+     * Фейковый резолвер: не зависит от загрузки ресурсов и повторяет тексты strings.xml.
+     * */
+    private class FakeErrorTextMapper : ErrorTextMapper {
+
+        override suspend fun map(error: Throwable): String = when (error) {
+            is AppException.Network.NoInternet -> "Нет подключения к интернету"
+            is AppException.Network.Timeout -> "Время ожидания истекло"
+            is AppException.Network.ServerError -> "Сервис временно недоступен"
+            is AppException.Unknown -> "Не удалось проверить обновление"
+            else -> "Не удалось установить обновление"
+        }
+
+        override suspend fun map(userMessageKey: String): String = when (userMessageKey) {
+            "update_error_result" -> "Ошибка обновления. Повторите снова"
+            "update_error_platform_not_ready" ->
+                "Платформа не готова к установке: установка не может завершиться"
+            "update_error_push_failed" -> "Не удалось передать сборку платформе"
+            "update_error_reload_failed" ->
+                "Установка завершена, но приложение не переключилось на новую сборку. Обновите страницу вручную."
+            else -> "Не удалось установить обновление"
+        }
     }
 
     /**

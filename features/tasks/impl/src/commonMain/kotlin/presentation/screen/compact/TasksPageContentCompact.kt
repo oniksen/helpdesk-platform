@@ -91,8 +91,8 @@ internal fun TasksPageContentCompact(
                 ) {
                     when(Tabs.entries[page]) {
                         Tabs.Current -> {
-                            if (!state.listError.isNullOrEmpty()) {
-                                ListLoadErrorText(state.listError)
+                            if (!state.listCriticalError.isNullOrEmpty()) {
+                                ListLoadErrorText(state.listCriticalError)
                             } else {
                                 TasksList(
                                     modifier = Modifier

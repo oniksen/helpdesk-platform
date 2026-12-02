@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
+import presentation.error.SettingsErrorMessageMapper
 import presentation.screen.SettingsScreen
 import presentation.viewmodel.SettingsScreenViewModel
 
@@ -28,6 +29,7 @@ class SettingsModule: FeatureNavModule {
             navigator = LocalRootNavigator.current,
             loginStrategy = koinInject(),
             authSession = koinInject(),
+            errorTextMapper = SettingsErrorMessageMapper(),
         )
 
         SettingsScreen(

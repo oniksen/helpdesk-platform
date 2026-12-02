@@ -8,7 +8,7 @@
 
 **Tech Stack:** Kotlin Multiplatform, Compose Multiplatform, kotlinx.coroutines, Ktor (включая `HttpRequestRetry`), Koin, kotlinx-coroutines-test, JUnit.
 
-**Spec:** `docs/superpowers/specs/2026-12-02-tasks-list-error-handling-design.md`
+**Spec:** дизайн-документ `docs/superpowers/specs/2026-12-02-tasks-list-error-handling-design.md` удалён после завершения по решению пользователя; принятые решения зафиксированы в задачах этого плана.
 
 ## Global Constraints
 

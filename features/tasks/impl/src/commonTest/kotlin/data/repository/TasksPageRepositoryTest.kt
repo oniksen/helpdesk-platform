@@ -81,6 +81,55 @@ internal class TasksPageRepositoryTest {
         )
     }
 
+    @Test
+    fun `maps bad request without body into list incorrect prop`() = runTest {
+        val engine = MockEngine {
+            respond(content = "", status = HttpStatusCode.BadRequest)
+        }
+
+        val repository = TasksRepositoryImpl(client = FakeKtorClient(engine))
+
+        val result = repository.loadPage(
+            page = 1,
+            pageSize = 10,
+            filters = Filters(buildings = listOf(5)),
+            sort = Sort(param = SortParam.DateLastChanged, order = Order.ASC),
+        )
+
+        check(result is NetworkResult.Error) { "Ожидалась ошибка для 400 без тела: $result" }
+        assertIs<AppException.TasksException.ListIncorrectProp>(
+            value = result.exception,
+            message = "Неверный тип ошибки для 400 без тела: ${result.exception}",
+        )
+    }
+
+    @Test
+    fun `maps unauthorized forbidden and not found into server errors`() = runTest {
+        listOf(
+            HttpStatusCode.Unauthorized,
+            HttpStatusCode.Forbidden,
+            HttpStatusCode.NotFound,
+        ).forEach { status ->
+            val engine = MockEngine {
+                respond(content = "", status = status)
+            }
+            val repository = TasksRepositoryImpl(client = FakeKtorClient(engine))
+
+            val result = repository.loadPage(
+                page = 1,
+                pageSize = 10,
+                filters = Filters(buildings = listOf(5)),
+                sort = Sort(param = SortParam.DateLastChanged, order = Order.ASC),
+            )
+
+            check(result is NetworkResult.Error) { "Ожидалась ошибка для $status: $result" }
+            assertIs<AppException.Network.ServerError>(
+                value = result.exception,
+                message = "Неверный тип ошибки для $status: ${result.exception}",
+            )
+        }
+    }
+
     private companion object {
         val JSON_HEADERS = headersOf("Content-Type" to listOf("application/json"))
     }

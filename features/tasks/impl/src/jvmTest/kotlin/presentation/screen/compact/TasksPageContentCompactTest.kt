@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import presentation.actions.TasksPageActions
 import presentation.effect.TasksPageEffect
 import presentation.screen.LocalTasksPageActions
+import presentation.screen.shared.errors.LIST_LOAD_ERROR_TEST_TAG
 import presentation.state.TasksPageState
 import kotlin.test.Test
 
@@ -50,6 +51,7 @@ class TasksPageContentCompactTest {
 
         // Список не должен отрисоваться, даже если в состоянии есть задачи.
         onNodeWithTag(TASKS_LIST_TEST_TAG).assertDoesNotExist()
+        onNodeWithTag(LIST_LOAD_ERROR_TEST_TAG).assertIsDisplayed()
         onNodeWithText(LIST_ERROR).assertIsDisplayed()
     }
 
@@ -88,6 +90,93 @@ class TasksPageContentCompactTest {
         onNodeWithTag(TASKS_LIST_TEST_TAG).assertIsDisplayed()
     }
 
+    @Test
+    fun `shows the next page indicator when there is no critical error`() = runComposeUiTest {
+        setContent {
+            TasksScreen(
+                state = TasksPageState(
+                    currentList = listOf(task),
+                    hasNextPage = true,
+                ),
+                effect = MutableSharedFlow(),
+            )
+        }
+
+        onNodeWithTag(TASKS_LOADING_TEST_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `hides the next page indicator on a critical error`() = runComposeUiTest {
+        setContent {
+            TasksScreen(
+                state = TasksPageState(
+                    currentList = listOf(task),
+                    hasNextPage = true,
+                    listError = LIST_ERROR,
+                ),
+                effect = MutableSharedFlow(),
+            )
+        }
+
+        onNodeWithTag(TASKS_LOADING_TEST_TAG).assertDoesNotExist()
+        onNodeWithTag(LIST_LOAD_ERROR_TEST_TAG).assertIsDisplayed()
+        onNodeWithTag(TASKS_LIST_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `shows the end of the list for a successful empty list`() = runComposeUiTest {
+        setContent {
+            TasksScreen(
+                state = TasksPageState(
+                    currentList = emptyList(),
+                    hasNextPage = false,
+                ),
+                effect = MutableSharedFlow(),
+            )
+        }
+
+        onNodeWithText(END_OF_LIST_MESSAGE).assertIsDisplayed()
+        onNodeWithTag(LIST_LOAD_ERROR_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `shows the end of the list on a first-page non-critical error`() = runComposeUiTest {
+        val effect = MutableSharedFlow<TasksPageEffect>(extraBufferCapacity = 1)
+        setContent {
+            TasksScreen(
+                state = TasksPageState(
+                    currentList = emptyList(),
+                    hasNextPage = false,
+                ),
+                effect = effect,
+            )
+        }
+
+        waitForIdle()
+        effect.tryEmit(TasksPageEffect.ShowSnackBar(SNACKBAR_MESSAGE))
+
+        waitUntilAtLeastOneExists(hasText(SNACKBAR_MESSAGE), timeoutMillis = 3_000L)
+        onNodeWithText(END_OF_LIST_MESSAGE).assertIsDisplayed()
+        onNodeWithTag(LIST_LOAD_ERROR_TEST_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `does not show a retry action in the snackbar`() = runComposeUiTest {
+        val effect = MutableSharedFlow<TasksPageEffect>(extraBufferCapacity = 1)
+        setContent {
+            TasksScreen(
+                state = TasksPageState(currentList = listOf(task)),
+                effect = effect,
+            )
+        }
+
+        waitForIdle()
+        effect.tryEmit(TasksPageEffect.ShowSnackBar(SNACKBAR_MESSAGE))
+
+        waitUntilAtLeastOneExists(hasText(SNACKBAR_MESSAGE), timeoutMillis = 3_000L)
+        onNodeWithText("Повторить").assertDoesNotExist()
+    }
+
     @Composable
     private fun TasksScreen(
         state: TasksPageState,
@@ -103,6 +192,7 @@ class TasksPageContentCompactTest {
     private companion object {
         const val LIST_ERROR = "Ошибка загрузки списка"
         const val SNACKBAR_MESSAGE = "Не удалось загрузить задачи. Проверьте подключение"
+        const val END_OF_LIST_MESSAGE = "Конец списка"
 
         val SCREEN_SIZE = DpSize(411.dp, 731.dp)
 

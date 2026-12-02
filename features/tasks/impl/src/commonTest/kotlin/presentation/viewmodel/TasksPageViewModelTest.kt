@@ -14,6 +14,7 @@ import domain.model.TaskData
 import domain.model.TaskDetails
 import domain.model.TasksMeta
 import domain.model.TasksPage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
@@ -174,6 +175,212 @@ internal class TasksPageViewModelTest {
         )
     }
 
+    @Test
+    fun `keeps polling and recovers after a network error on the first page`(): TestResult = runViewModelTest(
+        repository = FakeTasksRepository { page, attempt ->
+            if (attempt == 1) {
+                NetworkResult.Error(AppException.Network.NoInternet())
+            } else {
+                NetworkResult.Success(tasksPage(page))
+            }
+        },
+    ) { viewModel, repository ->
+        val effects = collectEffects(viewModel)
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.listError, "Сетевая ошибка не должна включать предупреждение")
+        assertEquals(listOf("Нет подключения к интернету"), effects.snackbarMessages())
+
+        val callsAfterError = repository.requestedPages.size
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(10, viewModel.uiState.value.currentList.size, "Следующий успешный polling должен заполнить список")
+        assertEquals(callsAfterError + 1, repository.requestedPages.size, "Polling должен продолжиться")
+        assertEquals(1, effects.snackbarMessages().size, "Успех не должен добавлять snackbar")
+    }
+
+    @Test
+    fun `shows a server error snackbar on the first page without warning`(): TestResult = runViewModelTest(
+        repository = FakeTasksRepository { _, _ ->
+            NetworkResult.Error(AppException.Network.ServerError(500, "Ошибка сервера: 500"))
+        },
+    ) { viewModel, repository ->
+        val effects = collectEffects(viewModel)
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.listError, "5xx не должна включать предупреждение")
+        assertEquals(listOf("Сервис временно недоступен"), effects.snackbarMessages())
+
+        val callsAfterError = repository.requestedPages.size
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertTrue(repository.requestedPages.size > callsAfterError, "Polling должен продолжиться после 5xx")
+    }
+
+    @Test
+    fun `recovers the next page after a non-critical error`(): TestResult = runViewModelTest(
+        repository = FakeTasksRepository { page, attempt ->
+            when {
+                page == 1 -> NetworkResult.Success(tasksPage(page))
+                attempt == 1 -> NetworkResult.Error(AppException.Network.NoInternet())
+                else -> NetworkResult.Success(tasksPage(page))
+            }
+        },
+    ) { viewModel, repository ->
+        val effects = collectEffects(viewModel)
+        runCurrent()
+
+        viewModel.sendIntent(TasksPageIntent.LastVisibleIndexChanged(LAST_INDEX_OF_FIRST_PAGE))
+        runCurrent()
+
+        assertEquals(10, viewModel.uiState.value.currentList.size, "Первая страница должна остаться")
+        assertNull(viewModel.uiState.value.listError)
+        assertEquals(listOf("Нет подключения к интернету"), effects.snackbarMessages())
+
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(20, viewModel.uiState.value.currentList.size, "Успешный повтор должен добавить вторую страницу")
+        assertTrue(repository.requestedPages.count { it == 2 } >= 2, "Вторая страница должна быть запрошена повторно")
+    }
+
+    @Test
+    fun `shows a new snackbar when the error message changes`(): TestResult = runViewModelTest(
+        repository = FakeTasksRepository { _, attempt ->
+            if (attempt == 1) {
+                NetworkResult.Error(AppException.Network.NoInternet())
+            } else {
+                NetworkResult.Error(AppException.Network.ServerError(500, "Ошибка сервера: 500"))
+            }
+        },
+    ) { viewModel, _ ->
+        val effects = collectEffects(viewModel)
+        runCurrent()
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(
+            listOf("Нет подключения к интернету", "Сервис временно недоступен"),
+            effects.snackbarMessages(),
+            "Новое сообщение ошибки должно показываться после предыдущего",
+        )
+    }
+
+    @Test
+    fun `shows the same snackbar again after a successful load`(): TestResult = runViewModelTest(
+        repository = FakeTasksRepository { page, attempt ->
+            when (attempt) {
+                1 -> NetworkResult.Error(AppException.Network.NoInternet())
+                2 -> NetworkResult.Success(tasksPage(page))
+                else -> NetworkResult.Error(AppException.Network.NoInternet())
+            }
+        },
+    ) { viewModel, _ ->
+        val effects = collectEffects(viewModel)
+        runCurrent()
+        advanceTimeBy(5_000)
+        runCurrent()
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(
+            2,
+            effects.snackbarMessages().count { it == "Нет подключения к интернету" },
+            "После успеха дедупликация должна сброситься",
+        )
+    }
+
+    @Test
+    fun `maps network errors to friendly messages`(): TestResult = runTest {
+        val cases = listOf(
+            AppException.Network.NoInternet() to "Нет подключения к интернету",
+            AppException.Network.Timeout() to "Время ожидания истекло",
+            AppException.Network.ServerError(500, "Ошибка сервера: 500") to "Сервис временно недоступен",
+            AppException.Unknown(IllegalStateException("boom")) to "Не удалось загрузить задачи",
+        )
+
+        cases.forEach { (error, expectedMessage) ->
+            val viewModel = createViewModel(
+                FakeTasksRepository { _, _ -> NetworkResult.Error(error) },
+            )
+            val effects = collectEffects(viewModel)
+            runCurrent()
+
+            assertEquals(
+                listOf(expectedMessage),
+                effects.snackbarMessages(),
+                "Неверное сообщение для $error",
+            )
+
+            viewModel.sendIntent(TasksPageIntent.CancelJobs)
+        }
+    }
+
+    @Test
+    fun `shows only a snackbar when metadata loading fails`(): TestResult = runViewModelTest(
+        repository = FakeTasksRepository(
+            metaResult = NetworkResult.Error(AppException.Network.ServerError(500, "Ошибка сервера: 500")),
+            result = { page, _ -> NetworkResult.Success(tasksPage(page)) },
+        ),
+    ) { viewModel, _ ->
+        val effects = collectEffects(viewModel)
+        runCurrent()
+
+        assertEquals(listOf("Сервис временно недоступен"), effects.snackbarMessages())
+        assertNull(viewModel.uiState.value.listError, "Ошибка метаданных не должна скрывать список")
+        assertEquals(10, viewModel.uiState.value.currentList.size, "Список должен загрузиться независимо от метаданных")
+    }
+
+    @Test
+    fun `ignores a successful response that arrives after a critical error`(): TestResult {
+        val firstPageResult = CompletableDeferred<NetworkResult<TasksPage>>()
+
+        return runViewModelTest(
+            repository = FakeTasksRepository { page, _ ->
+                if (page == 1) {
+                    firstPageResult.await()
+                } else {
+                    NetworkResult.Error(AppException.TasksException.ListIncorrectProp())
+                }
+            },
+        ) { viewModel, _ ->
+            runCurrent()
+
+            viewModel.sendIntent(TasksPageIntent.LastVisibleIndexChanged(LAST_INDEX_OF_FIRST_PAGE))
+            runCurrent()
+            assertNotNull(viewModel.uiState.value.listError, "400 на второй странице должен включить предупреждение")
+
+            firstPageResult.complete(NetworkResult.Success(tasksPage(1)))
+            runCurrent()
+
+            assertNotNull(viewModel.uiState.value.listError, "Поздний успех не должен сбрасывать критическую ошибку")
+            assertTrue(viewModel.uiState.value.currentList.isEmpty(), "Поздний успех не должен возвращать список")
+        }
+    }
+
+    @Test
+    fun `handles an empty next page without error`(): TestResult = runViewModelTest(
+        repository = FakeTasksRepository { page, _ ->
+            if (page == 1) {
+                NetworkResult.Success(tasksPage(page))
+            } else {
+                NetworkResult.Success(emptyTasksPage(page))
+            }
+        },
+    ) { viewModel, _ ->
+        val effects = collectEffects(viewModel)
+        runCurrent()
+
+        viewModel.sendIntent(TasksPageIntent.LastVisibleIndexChanged(LAST_INDEX_OF_FIRST_PAGE))
+        runCurrent()
+
+        assertEquals(10, viewModel.uiState.value.currentList.size, "Первая страница должна остаться")
+        assertNull(viewModel.uiState.value.listError, "Пустая следующая страница не является ошибкой")
+        assertTrue(effects.isEmpty(), "Пустая следующая страница не должна показывать snackbar")
+    }
+
     private fun runViewModelTest(
         repository: FakeTasksRepository,
         block: suspend TestScope.(TasksPageViewModel, FakeTasksRepository) -> Unit,
@@ -245,8 +452,12 @@ internal class TasksPageViewModelTest {
         title = "Задача #$id",
     )
 
+    private fun List<TasksPageEffect>.snackbarMessages(): List<String> =
+        filterIsInstance<TasksPageEffect.ShowSnackBar>().map { it.message }
+
     private class FakeTasksRepository(
-        private val result: (page: Int, attempt: Int) -> NetworkResult<TasksPage>,
+        private val metaResult: NetworkResult<TasksMeta> = NetworkResult.Success(TasksMeta.EMPTY),
+        private val result: suspend (page: Int, attempt: Int) -> NetworkResult<TasksPage>,
     ) : TasksRepository {
         val requestedPages = mutableListOf<Int>()
 
@@ -263,8 +474,7 @@ internal class TasksPageViewModelTest {
         override suspend fun loadTaskDetails(taskId: Int): NetworkResult<TaskDetails> =
             error("Не используется в тестах")
 
-        override suspend fun loadTasksMeta(): NetworkResult<TasksMeta> =
-            NetworkResult.Success(TasksMeta.EMPTY)
+        override suspend fun loadTasksMeta(): NetworkResult<TasksMeta> = metaResult
     }
 
     private object NoopAppNavigator : AppNavigator {

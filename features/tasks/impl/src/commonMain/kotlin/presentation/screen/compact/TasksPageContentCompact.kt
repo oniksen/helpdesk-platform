@@ -32,6 +32,9 @@ import utils.ListPosition
 /** Тег списка для Compose UI-тестов пагинации. */
 internal const val TASKS_LIST_TEST_TAG = "tasks_list"
 
+/** Тег индикатора загрузки следующей страницы для Compose UI-тестов. */
+internal const val TASKS_LOADING_TEST_TAG = "tasks_loading"
+
 @Composable
 internal fun TasksPageContentCompact(
     state: TasksPageState,
@@ -181,7 +184,9 @@ private fun TasksList(
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularWavyProgressIndicator(
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier
+                            .size(24.dp)
+                            .testTag(TASKS_LOADING_TEST_TAG),
                     )
                 }
             }

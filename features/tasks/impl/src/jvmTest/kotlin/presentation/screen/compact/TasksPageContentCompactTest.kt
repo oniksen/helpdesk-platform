@@ -24,8 +24,9 @@ import presentation.state.TasksPageState
 import kotlin.test.Test
 
 /**
- * Проверяет реакцию экрана на ошибку загрузки списка: вместо задач показывается
- * текст ошибки, а описание ошибки дополнительно приходит snackbar-сообщением.
+ * Проверяет реакцию экрана на ошибку загрузки списка: при критической ошибке
+ * вместо задач показывается предупреждающий текст, а snackbar не скрывает
+ * уже загруженный список.
  *
  * Тест лежит в jvmTest: на JavaScript-таргете Compose UI-тесты требуют
  * инициализации WASM-рантайма Skiko, который в браузерном тестовом окружении
@@ -35,7 +36,7 @@ import kotlin.test.Test
 class TasksPageContentCompactTest {
 
     @Test
-    fun `shows the error instead of the task list`() = runComposeUiTest {
+    fun `shows the warning instead of the task list on a critical error`() = runComposeUiTest {
         setContent {
             TasksScreen(
                 state = TasksPageState(
@@ -65,6 +66,26 @@ class TasksPageContentCompactTest {
 
         waitUntilAtLeastOneExists(hasText(SNACKBAR_MESSAGE), timeoutMillis = 3_000L)
         onNodeWithText(SNACKBAR_MESSAGE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `keeps the task list when a snackbar is shown`() = runComposeUiTest {
+        val effect = MutableSharedFlow<TasksPageEffect>(extraBufferCapacity = 1)
+        setContent {
+            TasksScreen(
+                state = TasksPageState(
+                    currentList = listOf(task),
+                    hasNextPage = false,
+                ),
+                effect = effect,
+            )
+        }
+
+        waitForIdle()
+        effect.tryEmit(TasksPageEffect.ShowSnackBar(SNACKBAR_MESSAGE))
+
+        waitUntilAtLeastOneExists(hasText(SNACKBAR_MESSAGE), timeoutMillis = 3_000L)
+        onNodeWithTag(TASKS_LIST_TEST_TAG).assertIsDisplayed()
     }
 
     @Composable

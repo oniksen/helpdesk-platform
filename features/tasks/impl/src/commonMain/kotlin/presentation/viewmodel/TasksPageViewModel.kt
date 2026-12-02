@@ -14,6 +14,8 @@ import domain.model.TasksPage
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -33,17 +35,19 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class TasksPageViewModel(
     private val tasksRepository: TasksRepository,
-    private val navigator: AppNavigator
+    private val navigator: AppNavigator,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ): BaseViewModel<TasksPageState, TasksPageEffect>(TasksPageState()) {
     /** Кэш самих объектов. */
     private val entityCache: MutableMap<Long, TaskModel> = HashMap()
     private val filterCache: MutableMap<Int, MutableList<Long>> = HashMap()
     private val _currentPage = MutableStateFlow(1)
+    private val lastShownErrorMessage = MutableStateFlow<String?>(null)
     private var pollingJob: Job? = null
 
     init {
-        pollingJob = scope.launch {
-            tasksRepository.loadTasksMeta().getResultOrSendEffect { error -> showError(error = error) }
+        pollingJob = scope.launch(start = CoroutineStart.LAZY) {
+            tasksRepository.loadTasksMeta().getResultOrSendEffect { error -> onTasksMetaError(error) }
 
             _currentPage.flatMapLatest { page ->
                 flow {
@@ -60,6 +64,7 @@ internal class TasksPageViewModel(
                 )
             }
         }
+        pollingJob?.start()
     }
 
     fun sendIntent(intent: TasksPageIntent) {
@@ -81,14 +86,18 @@ internal class TasksPageViewModel(
     }
 
     private fun loadPage(page: Int, filters: Filters, sort: Sort) {
-        scope.launch(Dispatchers.Default) {
+        scope.launch(dispatcher) {
             tasksRepository.loadPage(
                 page = page,
                 filters = filters,
                 sort = sort,
             )
-                .getResultOrSendEffect { error -> showError(error = error) }
+                .getResultOrSendEffect { error -> onPageLoadError(error) }
                 ?.let { result ->
+                    // Поздний успешный ответ не должен стирать критическую ошибку.
+                    if (uiState.value.listError != null) return@let
+
+                    lastShownErrorMessage.value = null
                     onDataLoaded(filters, page, result)
                     val filterHash = filters.hashCode()
                     val actualListIds = filterCache[filterHash] ?: emptyList()
@@ -105,21 +114,40 @@ internal class TasksPageViewModel(
         }
     }
 
-    private fun showError(error: AppException) {
-        updateEffect {
-            TasksPageEffect.ShowSnackBar(
-                message = error.message ?: "Unknown error",
-            )
-        }
+    private fun onPageLoadError(error: AppException) {
+        if (uiState.value.listError != null) return
 
+        showSnackBar(error.toUserMessage())
 
         // TasksException не исправляются повторным запросом, поэтому полинг отключаем.
         if (error is AppException.TasksException) {
             pollingJob?.cancel()
-            updateState { copy(
-                listError = "Ошибка загрузки списка"
-            ) }
+            updateState {
+                copy(listError = CRITICAL_LIST_ERROR_MESSAGE)
+            }
         }
+    }
+
+    private fun onTasksMetaError(error: AppException) {
+        showSnackBar(error.toUserMessage())
+    }
+
+    private fun showSnackBar(message: String) {
+        val previous = lastShownErrorMessage.value
+        if (previous == message) return
+        if (!lastShownErrorMessage.compareAndSet(previous, message)) return
+
+        updateEffect {
+            TasksPageEffect.ShowSnackBar(message = message)
+        }
+    }
+
+    private fun AppException.toUserMessage(): String = when (this) {
+        is AppException.TasksException -> CRITICAL_LIST_ERROR_MESSAGE
+        is AppException.Network.NoInternet -> "Нет подключения к интернету"
+        is AppException.Network.Timeout -> "Время ожидания истекло"
+        is AppException.Network.ServerError -> "Сервис временно недоступен"
+        else -> "Не удалось загрузить задачи"
     }
 
     /** Обновить данные в кэше. */
@@ -168,5 +196,6 @@ internal class TasksPageViewModel(
 
     private companion object {
         const val PAGE_THRESHOLD = 3
+        const val CRITICAL_LIST_ERROR_MESSAGE = "Не удалось загрузить список задач"
     }
 }

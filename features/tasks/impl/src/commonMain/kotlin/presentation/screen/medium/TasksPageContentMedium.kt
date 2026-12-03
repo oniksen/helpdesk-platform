@@ -28,6 +28,7 @@ import presentation.screen.shared.errors.ListLoadErrorText
 import presentation.state.TasksPageState
 import utils.ListPosition
 
+@Suppress("LongMethod")
 @Composable
 internal fun TasksPageContentMedium(
     state: TasksPageState,

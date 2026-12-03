@@ -24,6 +24,7 @@ import presentation.screen.shared.errors.ListLoadErrorText
 import presentation.effect.TasksPageEffect
 import presentation.state.TasksPageState
 
+@Suppress("LongMethod")
 @Composable
 internal fun TasksPageContentExpanded(
     state: TasksPageState,

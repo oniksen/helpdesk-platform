@@ -12,7 +12,10 @@ import domain.intent.TasksPageIntent
 import kotlinx.coroutines.flow.SharedFlow
 import presentation.actions.TasksPageActions
 import presentation.effect.TasksPageEffect
+import androidx.window.core.layout.WindowSizeClass
 import presentation.screen.compact.TasksPageContentCompact
+import presentation.screen.expanded.TasksPageContentExpanded
+import presentation.screen.medium.TasksPageContentMedium
 import presentation.state.TasksPageState
 import presentation.viewmodel.TasksPageViewModel
 
@@ -23,6 +26,7 @@ internal val LocalTasksPageActions = staticCompositionLocalOf<TasksPageActions> 
 @Composable
 internal fun TasksPage(
     tasksPageViewModel: TasksPageViewModel,
+    windowSizeClass: WindowSizeClass = androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2().windowSizeClass,
 ) {
     val uiState by tasksPageViewModel.uiState.collectAsState()
     val effect = tasksPageViewModel.effect
@@ -38,6 +42,7 @@ internal fun TasksPage(
         TasksPageContentShell(
             state = uiState,
             effect = effect,
+            windowSizeClass = windowSizeClass,
         )
     }
 
@@ -52,13 +57,21 @@ internal fun TasksPage(
 internal fun TasksPageContentShell(
     state: TasksPageState,
     effect: SharedFlow<TasksPageEffect>,
+    windowSizeClass: WindowSizeClass = androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2().windowSizeClass,
 ) {
     AdaptiveLayoutWrapper(
         state = state,
         effect = effect,
+        windowSizeClass = windowSizeClass,
         compact = { state, effect ->
             TasksPageContentCompact(state, effect)
-        }
+        },
+        medium = { state, effect ->
+            TasksPageContentMedium(state, effect)
+        },
+        expanded = { state, effect ->
+            TasksPageContentExpanded(state, effect)
+        },
     )
 }
 

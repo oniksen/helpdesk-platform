@@ -1,5 +1,5 @@
 package domain.model
 
-enum class Order {
-    asc, desc
+internal enum class Order {
+    ASC, DESC
 }

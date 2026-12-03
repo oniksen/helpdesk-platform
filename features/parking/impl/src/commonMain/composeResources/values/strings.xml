@@ -4,4 +4,9 @@
     <string name="parking_check_pass_btn_text_default">Проверить</string>
     <string name="parking_check_pass_btn_process">Проверка</string>
     <string name="parking_check_pass_btn_next_step">Далее</string>
+    <string name="parking_error_invalid_number">Введите корректный номер пропуска</string>
+    <string name="parking_error_no_internet">Нет подключения к интернету</string>
+    <string name="parking_error_timeout">Время ожидания истекло</string>
+    <string name="parking_error_server">Сервис временно недоступен</string>
+    <string name="parking_error_unknown">Не удалось выполнить операцию</string>
 </resources>

@@ -18,10 +18,12 @@ val LocalAuthorizationActions = staticCompositionLocalOf<AuthorizationScreenActi
 internal fun AuthorizationScreen(
     viewModel: AuthorizationScreenViewModel,
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.uiState.collectAsState()
     val effect = viewModel.effect
     val actions = AuthorizationScreenActions(
-        authorize = { viewModel.sendIntent(AuthorizationScreenIntent.Authorize) }
+        authorize = { cred, autoLogin ->
+            viewModel.sendIntent(AuthorizationScreenIntent.Authorize(cred, autoLogin))
+        }
     )
 
     CompositionLocalProvider(LocalAuthorizationActions provides actions) {

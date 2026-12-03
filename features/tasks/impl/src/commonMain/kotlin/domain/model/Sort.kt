@@ -1,6 +1,6 @@
 package domain.model
 
-data class Sort(
+internal data class Sort(
     val param: SortParam,
-    val order: Order = Order.asc,
+    val order: Order = Order.ASC,
 )

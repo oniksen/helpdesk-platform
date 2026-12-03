@@ -1,6 +1,6 @@
 package domain.model
 
-data class Pagination(
+internal data class Pagination(
     val hasNext: Boolean,
     val hasPrevious: Boolean,
     val page: Int,

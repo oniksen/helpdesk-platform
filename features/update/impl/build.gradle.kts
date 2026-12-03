@@ -11,8 +11,12 @@ kotlin {
     jvm()
 
     sourceSets {
+        commonMain.dependencies {
+            implementation(libs.bundles.composeResources)
+        }
         jvmMain.dependencies {
             implementation(projects.features.update.api)
+            implementation(projects.core.architecture)
             implementation(projects.core.update.api)
             implementation(projects.core.exception)
             implementation(projects.core.navigation.api)
@@ -20,7 +24,6 @@ kotlin {
             implementation(projects.core.uiadaptive)
 
             implementation(libs.bundles.compose)
-            implementation(libs.bundles.composeResources)
             implementation(libs.bundles.composeAdaptive)
             implementation(libs.bundles.koin)
             implementation(libs.kotlinx.coroutines.core)

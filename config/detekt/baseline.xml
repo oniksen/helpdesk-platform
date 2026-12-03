@@ -44,7 +44,6 @@
     <ID>NewLineAtEndOfFile:AccessLevel.kt:user.AccessLevel.kt</ID>
     <ID>NewLineAtEndOfFile:AdaptiveLayoutWrapper.kt:.AdaptiveLayoutWrapper.kt</ID>
     <ID>NewLineAtEndOfFile:AdaptiveNavigationContainer.kt:.AdaptiveNavigationContainer.kt</ID>
-    <ID>NewLineAtEndOfFile:AnimatedTabBar.kt:presentation.screen.shared.AnimatedTabBar.kt</ID>
     <ID>NewLineAtEndOfFile:AppDestination.kt:.AppDestination.kt</ID>
     <ID>NewLineAtEndOfFile:AppNavigator.kt:.AppNavigator.kt</ID>
     <ID>NewLineAtEndOfFile:AuthMapper.kt:data.mapper.AuthMapper.kt</ID>

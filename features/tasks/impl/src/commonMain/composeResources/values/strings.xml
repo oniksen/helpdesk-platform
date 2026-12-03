@@ -1,4 +1,12 @@
 <resources>
     <string name="page_title">Доступные действия</string>
     <string name="open_parking_page">Паркинг</string>
+    <string name="tasks_error_no_internet">Нет подключения к интернету</string>
+    <string name="tasks_error_timeout">Время ожидания истекло</string>
+    <string name="tasks_error_server">Сервис временно недоступен</string>
+    <string name="tasks_error_invalid_props">Не удалось загрузить задачи: неверные параметры запроса</string>
+    <string name="tasks_error_invalid_pagination">Не удалось загрузить задачи: неверные параметры пагинации</string>
+    <string name="tasks_error_invalid_data">Не удалось обработать ответ сервера</string>
+    <string name="tasks_error_critical_list">Не удалось загрузить список задач</string>
+    <string name="tasks_error_unknown">Не удалось загрузить задачи</string>
 </resources>

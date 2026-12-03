@@ -7,14 +7,16 @@ import kotlinx.io.IOException
 inline fun <T> safeNetworkCall(block: () -> T): NetworkResult<T> {
     return try {
         NetworkResult.Success(block())
-    } catch (e: HttpRequestTimeoutException) {
+    } catch (_: HttpRequestTimeoutException) {
         NetworkResult.Error(AppException.Network.Timeout())
     } catch (e: ClientRequestException) {
         NetworkResult.Error(AppException.Network.ServerError(e.response.status.value, e.message))
     } catch (e: ServerResponseException) {
         NetworkResult.Error(AppException.Network.ServerError(e.response.status.value, e.message))
-    } catch (e: IOException) {
+    } catch (_: IOException) {
         NetworkResult.Error(AppException.Network.NoInternet())
+    } catch (e: AppException) {
+        NetworkResult.Error(e)
     } catch (e: Throwable) {
         NetworkResult.Error(AppException.Unknown(e))
     }

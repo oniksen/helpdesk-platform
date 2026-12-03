@@ -15,10 +15,11 @@ import domain.AppUpdateManagerImpl
 import domain.port.ChannelAccessStore
 import domain.port.UpdateDownloader
 import domain.port.ZipExtractor
-import navigation.ParkingModule
+import AuthorizationScreenRoute
+import navigation.AuthorizationScreenModule
+
 import navigation.SettingsModule
 import navigation.TasksPageModule
-import navigation.TasksPageRoute
 import org.koin.core.Koin
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -32,16 +33,16 @@ import java.util.Locale
 
 class JvmAppDefinition : AppDefinition {
     private val featuresNavModule = module {
-        single { ParkingModule() } bind FeatureNavModule::class
         single { TasksPageModule() } bind FeatureNavModule::class
         single { SettingsModule() } bind FeatureNavModule::class
     }
 
     private val rootNavModule = module {
         single { HomePageContainerModule() } bind RootNavModule::class
+        single { AuthorizationScreenModule() } bind RootNavModule::class
     }
 
-    private val updaterModule = module {
+    private val jvmUpdaterModule = module {
         single { UpdateDataSource(get()) }
         single<UpdateDownloader> { UpdateDownloaderImpl(get(), get()) }
         single<ZipExtractor> { ZipExtractorImpl() }
@@ -60,9 +61,10 @@ class JvmAppDefinition : AppDefinition {
         }
     }
 
-    override val koinModules = listOf(featuresNavModule, rootNavModule, updaterModule)
+    override val koinModules = listOf(featuresNavModule, rootNavModule, jvmUpdaterModule, JvmAuthModules.login)
 
-    override fun startRoute(koin: Koin): NavKey = TasksPageRoute
+    // Сессия восстанавливается на экране входа, см. AuthorizationScreenViewModel.
+    override fun startRoute(koin: Koin): NavKey = AuthorizationScreenRoute
 
     /**
      * Перезапуск приложения после установки обновления — по ОС процесса.

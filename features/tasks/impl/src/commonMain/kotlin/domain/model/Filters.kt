@@ -1,5 +1,5 @@
 package domain.model
 
-data class Filters(
+internal data class Filters(
     val buildings: List<Int>,
 )

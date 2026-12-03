@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
+import presentation.error.ParkingErrorMessageMapper
 import presentation.screen.ParkingScreen
 import presentation.viewmodel.ParkingScreenViewModel
 
@@ -23,6 +24,7 @@ class ParkingModule : FeatureNavModule {
     ): NavEntry<out NavKey> = NavEntry(key = key as ParkingScreenRoute) {
         val parkingScreenViewModel = ParkingScreenViewModel(
             qrCodeScanner = koinInject(),
+            errorTextMapper = ParkingErrorMessageMapper(),
         )
 
         ParkingScreen(

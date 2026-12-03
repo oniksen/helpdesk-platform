@@ -3,6 +3,7 @@ package presentation.viewmodel
 import AppException
 import AppNavigator
 import BaseViewModel
+import ErrorTextMapper
 import data.repository.TasksRepository
 import domain.intent.TasksPageIntent
 import domain.model.Filters
@@ -11,8 +12,16 @@ import domain.model.Sort
 import domain.model.SortParam
 import domain.model.TaskModel
 import domain.model.TasksPage
+import helpdesk_platform.features.tasks.impl.generated.resources.Res
+import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_critical_list
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -21,6 +30,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.datetime.number
 import presentation.effect.TasksPageEffect
 import presentation.state.TasksPageState
 import kotlin.time.Duration.Companion.milliseconds
@@ -28,15 +38,21 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class TasksPageViewModel(
     private val tasksRepository: TasksRepository,
-    private val navigator: AppNavigator
-): BaseViewModel<TasksPageState, TasksPageEffect>(TasksPageState()) {
+    private val navigator: AppNavigator,
+    errorTextMapper: ErrorTextMapper,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): BaseViewModel<TasksPageState, TasksPageEffect>(TasksPageState(), errorTextMapper) {
     /** Кэш самих объектов. */
     private val entityCache: MutableMap<Long, TaskModel> = HashMap()
     private val filterCache: MutableMap<Int, MutableList<Long>> = HashMap()
     private val _currentPage = MutableStateFlow(1)
+    private val lastShownErrorMessage = MutableStateFlow<String?>(null)
+    private var pollingJob: Job? = null
 
     init {
-        scope.launch {
+        pollingJob = scope.launch(start = CoroutineStart.LAZY) {
+            tasksRepository.loadTasksMeta().getResultOrSendEffect { error -> onTasksMetaError(error) }
+
             _currentPage.flatMapLatest { page ->
                 flow {
                     while(currentCoroutineContext().isActive) {
@@ -48,37 +64,44 @@ internal class TasksPageViewModel(
                 loadPage(
                     page = page,
                     filters = Filters(buildings = listOf(5)),
-                    sort = Sort(SortParam.DateLastChanged, Order.desc)
+                    sort = Sort(SortParam.DateLastChanged, Order.DESC)
                 )
             }
         }
+        pollingJob?.start()
     }
 
     fun sendIntent(intent: TasksPageIntent) {
         when (intent) {
             is TasksPageIntent.OpenDetailsPage -> TODO()
-            is TasksPageIntent.FirstVisibleIndexChanged -> emitNewPage(intent.index)
             TasksPageIntent.CancelJobs -> cancelScope()
+            is TasksPageIntent.LastVisibleIndexChanged -> emitNewPage(intent.index)
         }
     }
 
-    private fun emitNewPage(index: Int) {
+    private fun emitNewPage(lastIndex: Int) {
         // Если индекс на текущей странице < порогового значения, не должны подгружать следующую страницу. Иначе должны.
-        val nextPageIndex = if (index % 10 < 3) 0 else 1
-        val currentPage = index / 10 + 1 + nextPageIndex
+        val nextPageIndex = if (
+            (lastIndex % TasksRepository.DEFAULT_PAGE_SIZE) < (TasksRepository.DEFAULT_PAGE_SIZE - PAGE_THRESHOLD)
+        ) 0 else 1
+        val currentPage = lastIndex / 10 + 1 + nextPageIndex
 
         _currentPage.value = currentPage
     }
 
     private fun loadPage(page: Int, filters: Filters, sort: Sort) {
-        scope.launch(Dispatchers.Default) {
+        scope.launch(dispatcher) {
             tasksRepository.loadPage(
                 page = page,
                 filters = filters,
                 sort = sort,
             )
-                .getResultOrSendEffect { error -> showError(error = error) }
+                .getResultOrSendEffect { error -> onPageLoadCriticalError(error) }
                 ?.let { result ->
+                    // Поздний успешный ответ не должен стирать критическую ошибку.
+                    if (uiState.value.listCriticalError != null) return@let
+
+                    lastShownErrorMessage.value = null
                     onDataLoaded(filters, page, result)
                     val filterHash = filters.hashCode()
                     val actualListIds = filterCache[filterHash] ?: emptyList()
@@ -88,17 +111,39 @@ internal class TasksPageViewModel(
                         copy(
                             currentList = actualEntities,
                             hasNextPage = result.pagination.hasNext,
+                            listCriticalError = null,
                         )
                     }
                 }
         }
     }
 
-    private fun showError(error: AppException) {
+    private suspend fun onPageLoadCriticalError(error: AppException) {
+        if (uiState.value.listCriticalError != null) return
+
+        showSnackBar(error.toUserMessage())
+
+        // TasksException не исправляются повторным запросом, поэтому полинг отключаем.
+        if (error is AppException.TasksException) {
+            pollingJob?.cancel()
+            val criticalMessage = userMessageOf(Res.string.tasks_error_critical_list.key)
+            updateState {
+                copy(listCriticalError = criticalMessage)
+            }
+        }
+    }
+
+    private suspend fun onTasksMetaError(error: AppException) {
+        showSnackBar(error.toUserMessage())
+    }
+
+    private fun showSnackBar(message: String) {
+        val previous = lastShownErrorMessage.value
+        if (previous == message) return
+        if (!lastShownErrorMessage.compareAndSet(previous, message)) return
+
         updateEffect {
-            TasksPageEffect.ShowSnackBar(
-                message = error.message ?: "Unknown error",
-            )
+            TasksPageEffect.ShowSnackBar(message = message)
         }
     }
 
@@ -110,6 +155,13 @@ internal class TasksPageViewModel(
             entityCache[it.id.toLong()] = TaskModel(
                 id = it.id.toLong(),
                 title = it.title,
+                service = it.service,
+                dateCreate = formatTaskDate(it.dateCreate),
+                description = it.description,
+                building = it.building,
+                status = it.status,
+                category = it.category,
+                categoryColor = it.categoryColor,
             )
         }
 
@@ -129,5 +181,17 @@ internal class TasksPageViewModel(
 
     private fun cancelScope() {
         scope.cancel()
+    }
+
+    private fun formatTaskDate(value: kotlinx.datetime.LocalDateTime?): String {
+        if (value == null) return "Не указано"
+        val currentYear = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year
+        val day = value.day.toString().padStart(2, '0')
+        val month = value.month.number.toString().padStart(2, '0')
+        return if (value.year == currentYear) "$day.$month" else "$day.$month.${value.year}"
+    }
+
+    private companion object {
+        const val PAGE_THRESHOLD = 3
     }
 }

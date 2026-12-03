@@ -4,11 +4,12 @@ composeAdaptive = "1.3.0-beta02"
 junit = "4.13.2"
 kotlin = "2.4.20"
 kotlinx-coroutines = "1.11.0"
+kotlinx-datetime = "0.7.1"
 kotlin-wrappers = "2026.8.4"
 kover = "0.9.9"
 detekt = "2.0.0-alpha.6"
 material3 = "1.12.0-alpha03"
-koin = "4.0.2"
+koin = "4.2.2"
 multiplatform-nav3-ui = "1.1.1"
 jb-compose-material-icons = "1.7.3"
 ktor = "3.5.2"
@@ -26,6 +27,7 @@ compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMul
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
 compose-uiTooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "composeMultiplatform" }
+compose-uiTest = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
 jb-compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "jb-compose-material-icons" }
 
 # Compose adaptive
@@ -39,6 +41,8 @@ wrappers-browser = { module = "org.jetbrains.kotlin-wrappers:kotlin-browser", ve
 
 # Coroutines
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }
 
 # Koin
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
@@ -58,10 +62,12 @@ okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
 # Test
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
+koin-test = { module = "io.insert-koin:koin-test", version.ref = "koin" }
 
 [bundles]
 # Только те библиотеки, что действительно используются вместе
@@ -85,6 +91,12 @@ composePreview = [
     "compose-uiToolingPreview",
     "compose-ui"
 ]
+composeUiTest = [
+    "koin-test",
+    "compose-uiTest",
+    "kotlin-test",
+    "kotlinx-coroutines-test",
+]
 koin = [
     "koin-core",
     "koin-compose"
@@ -98,6 +110,10 @@ ktor = [
 ]
 ktorJvm = [
     "ktor-cio"
+]
+
+coroutinesJvm = [
+    "kotlinx-coroutines-swing"
 ]
 
 ktorJs = [

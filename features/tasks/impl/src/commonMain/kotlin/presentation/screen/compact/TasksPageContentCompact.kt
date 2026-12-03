@@ -6,16 +6,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -28,12 +23,17 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import presentation.effect.TasksPageEffect
 import presentation.screen.LocalTasksPageActions
-import presentation.screen.shared.AnimatedTabBar
+import presentation.screen.shared.bars.AnimatedTabBar
+import presentation.screen.shared.card.TaskItemCard
+import presentation.screen.shared.errors.ListLoadErrorText
 import presentation.state.TasksPageState
+import utils.ListPosition
 
-private enum class ListPosition {
-    First, Middle, Last
-}
+/** Тег списка для Compose UI-тестов пагинации. */
+internal const val TASKS_LIST_TEST_TAG = "tasks_list"
+
+/** Тег индикатора загрузки следующей страницы для Compose UI-тестов. */
+internal const val TASKS_LOADING_TEST_TAG = "tasks_loading"
 
 @Composable
 internal fun TasksPageContentCompact(
@@ -61,12 +61,13 @@ internal fun TasksPageContentCompact(
         snackbarHost = {  SnackbarHost(snackbarState) },
     ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
         ) {
             // Кастомный контейнер для вкладок
             AnimatedTabBar(
-                modifier = Modifier
-                    .padding(innerPadding),
+                modifier = Modifier,
                 tabs = Tabs.entries,
                 pagerState = pagerState,
                 onTabSelected = { index ->
@@ -89,14 +90,20 @@ internal fun TasksPageContentCompact(
                     contentAlignment = Alignment.Center
                 ) {
                     when(Tabs.entries[page]) {
-                        Tabs.Current -> TasksList(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                            list = state.currentList,
-                            hasNextPage = state.hasNextPage,
-                            onFirstVisibleIndexChange = { index -> actions.changeFirstVisibleIndex(index) }
-                        )
+                        Tabs.Current -> {
+                            if (!state.listCriticalError.isNullOrEmpty()) {
+                                ListLoadErrorText(state.listCriticalError)
+                            } else {
+                                TasksList(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
+                                    list = state.currentList,
+                                    hasNextPage = state.hasNextPage,
+                                    onLastVisibleIndexChange = { index -> actions.changeLastVisibleIndex(index) }
+                                )
+                            }
+                        }
                         else -> {
                             Text(
                                 text = "В разработке",
@@ -128,21 +135,21 @@ private fun TasksList(
     modifier: Modifier = Modifier,
     list: List<TaskModel>,
     hasNextPage: Boolean,
-    onFirstVisibleIndexChange: (Int) -> Unit,
+    onLastVisibleIndexChange: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
 
     LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex }
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .distinctUntilChanged()
             .collect { index ->
-                onFirstVisibleIndexChange(index)
+                index?.let { onLastVisibleIndexChange(it) }
             }
     }
 
     LazyColumn(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier.testTag(TASKS_LIST_TEST_TAG),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         state = listState,
     ) {
         itemsIndexed(items = list) { index, taskModel  ->
@@ -177,46 +184,12 @@ private fun TasksList(
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularWavyProgressIndicator(
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier
+                            .size(24.dp)
+                            .testTag(TASKS_LOADING_TEST_TAG),
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TaskItemCard(
-    data: TaskModel,
-    listPosition: ListPosition,
-) {
-    val cardShape = when (listPosition) {
-        ListPosition.First -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-        ListPosition.Last -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-        else -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape,
-        colors = CardDefaults.cardColors().copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = data.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = data.id.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.outline,
-            )
         }
     }
 }

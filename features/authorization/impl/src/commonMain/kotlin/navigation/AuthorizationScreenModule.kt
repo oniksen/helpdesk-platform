@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
+import presentation.error.AuthorizationErrorMessageMapper
 import presentation.screen.AuthorizationScreen
 import presentation.viewmodel.AuthorizationScreenViewModel
 
@@ -26,7 +27,9 @@ class AuthorizationScreenModule : RootNavModule {
     ): NavEntry<*> = NavEntry(key = key as AuthorizationScreenRoute) {
         val viewModel = AuthorizationScreenViewModel(
             navigator = navigator,
-            authorizer = koinInject()
+            authorizer = koinInject(),
+            loginStrategy = koinInject(),
+            errorTextMapper = AuthorizationErrorMessageMapper(),
         )
 
         AuthorizationScreen(

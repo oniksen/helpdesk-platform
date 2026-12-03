@@ -1,3 +1,5 @@
+import AuthSession
+import MaxAuthorization
 import data.TokenProviderImpl
 import data.repository.AuthorizationImpl
 import data.storage.createAuthStateStorage
@@ -12,21 +14,16 @@ import org.koin.dsl.module
  * у которого собственная точка входа без Compose.
  */
 object InfraModules {
-    /** Модуль MAX-моста (инициализация Mini App, авторизация MAX). */
-    /*private val maxMiniAppModule = module {
-        single<QrCodeScanner> { createQrCodeScanner() }
-        single<MaxAuthorization> { createAuthorizationObject() }
-    }*/
 
     /** Модуль кор-авторизации. */
     private val authorizationModule = module {
         single<Authorization> {
             AuthorizationImpl(
-                maxAuthorization = get(),
                 client = get(),
                 storage = createAuthStateStorage(),
             )
         }
+        single<AuthSession> { get<Authorization>() }
         single<TokenProvider> {
             TokenProviderImpl(
                 authorization = get()

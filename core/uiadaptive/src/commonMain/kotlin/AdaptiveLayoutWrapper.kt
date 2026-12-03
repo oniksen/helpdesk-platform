@@ -9,8 +9,8 @@ fun<S, E> AdaptiveLayoutWrapper(
     compact: @Composable (state: S, effect: E) -> Unit,
     medium: (@Composable (state: S, effect: E) -> Unit)? = null,
     expanded: @Composable (state: S, effect: E) -> Unit = medium ?: compact,
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
 ) {
-    val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     when {
         windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND) ->
             expanded(state, effect)
@@ -26,8 +26,8 @@ fun AdaptiveLayoutWrapper(
     compact: @Composable () -> Unit,
     medium: (@Composable () -> Unit)? = null,
     expanded: @Composable () -> Unit = medium ?: compact,
+    windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
 ) {
-    val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     when {
         windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND) ->
             expanded()

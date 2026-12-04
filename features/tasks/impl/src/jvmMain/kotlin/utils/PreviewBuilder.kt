@@ -3,8 +3,8 @@ package utils
 import domain.model.TaskModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import model.PreviewPageData
-import presentation.effect.TasksPageEffect
-import presentation.state.TasksPageState
+import presentation.list.effect.TasksPageEffect
+import presentation.list.state.TasksPageState
 
 internal class PreviewBuilder {
     private var state: TasksPageState = TasksPageState(currentList = defaultList)

@@ -9,8 +9,8 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
 import presentation.error.TasksErrorMessageMapper
-import presentation.screen.TasksPage
-import presentation.viewmodel.TasksPageViewModel
+import presentation.list.screen.TasksPage
+import presentation.list.viewmodel.TasksPageViewModel
 
 class TasksPageModule : FeatureNavModule {
     override val serializerModule = SerializersModule {

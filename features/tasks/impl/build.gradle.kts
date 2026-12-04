@@ -28,6 +28,7 @@ kotlin {
 
             implementation(libs.kotlinx.datetime)
             implementation(libs.bundles.compose)
+            implementation(libs.bundles.composeIcons)
             implementation(libs.bundles.composeResources)
             implementation(libs.bundles.koin)
         }

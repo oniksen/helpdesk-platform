@@ -1,16 +1,16 @@
 package presentation.details.viewmodel
 
-import AppException
 import AppNavigator
 import BaseViewModel
 import ErrorTextMapper
 import NetworkResult
 import data.repository.TasksRepository
 import data.repository.UsersRepository
-import domain.model.TaskDetails
 import domain.intent.details.TaskDetailsIntent
 import domain.model.ServiceUser
 import domain.model.TaskAction
+import domain.model.TaskActionResult
+import domain.model.TaskDetails
 import domain.model.TasksMeta
 import domain.usecase.TaskActionsUseCase
 import domain.usecase.buildTaskTimeline
@@ -36,62 +36,86 @@ internal class TaskDetailsViewModel(
 
     fun sendIntent(intent: TaskDetailsIntent) {
         when (intent) {
-            TaskDetailsIntent.Load -> load()
-            TaskDetailsIntent.Retry -> load()
+            TaskDetailsIntent.Load,
+            TaskDetailsIntent.Retry,
+            -> load()
+
             TaskDetailsIntent.Back -> updateEffect { TaskDetailsEffect.NavigateBack }
-            TaskDetailsIntent.OpenDiscussion -> updateEffect { TaskDetailsEffect.ShowSnackBar("В разработке") }
-            TaskDetailsIntent.ChangeInfo -> updateEffect { TaskDetailsEffect.ShowSnackBar("В разработке") }
-            is TaskDetailsIntent.Action -> updateEffect { TaskDetailsEffect.ShowSnackBar("В разработке") }
+            TaskDetailsIntent.OpenDiscussion,
+            TaskDetailsIntent.ChangeInfo,
+            -> showInDevelopment()
+
+            is TaskDetailsIntent.Action -> handleAction(intent.action)
         }
     }
 
     private fun load() {
         scope.launch(dispatcher) {
             updateState { copy(loading = true, error = null) }
-            val metaResult = tasksRepository.loadTasksMeta()
-            val meta = when (metaResult) {
-                is NetworkResult.Success -> metaResult.data
+            val meta = loadMeta()
+            when (val result = tasksRepository.loadTaskDetails(taskId)) {
                 is NetworkResult.Error -> {
-                    // ignore meta error, use EMPTY
-                    TasksMeta.EMPTY
+                    val message = result.exception.toUserMessage()
+                    updateState { copy(loading = false, details = null, error = message) }
+                    updateEffect { TaskDetailsEffect.ShowSnackBar(message) }
                 }
-            }
-            val detailsResult = tasksRepository.loadTaskDetails(taskId)
-            when (detailsResult) {
-                is NetworkResult.Error -> {
-                    val msg = detailsResult.exception.message ?: "Ошибка"
-                    updateState { copy(loading = false, error = msg) }
-                    updateEffect { TaskDetailsEffect.ShowSnackBar(msg) }
-                    return@launch
-                }
+
                 is NetworkResult.Success -> {
-                    val details = detailsResult.data
-                    var users: List<ServiceUser> = emptyList()
-                    if (details.serviceId > 0) {
-                        val usersResult = usersRepository.loadUsersByService(details.serviceId)
-                        when (usersResult) {
-                            is NetworkResult.Success -> users = usersResult.data
-                            is NetworkResult.Error -> {
-                                updateEffect { TaskDetailsEffect.ShowSnackBar(usersResult.exception.message ?: "Ошибка") }
-                            }
-                        }
-                    }
-                    val assignee = resolveAssignee(details, users)
-                    val timeline = buildTaskTimeline(details, meta)
+                    val details = result.data
+                    val users = loadUsers(details)
                     updateState {
                         copy(
                             loading = false,
                             details = details,
                             meta = meta,
-                            assignee = assignee,
+                            assignee = resolveAssignee(details, users),
                             serviceUsers = users,
-                            timeline = timeline,
+                            timeline = buildTaskTimeline(details, meta),
                             error = null,
                         )
                     }
                 }
             }
         }
+    }
+
+    /** Метаданные не критичны: при ошибке показываем snackbar и работаем с пустым справочником. */
+    private suspend fun loadMeta(): TasksMeta =
+        when (val result = tasksRepository.loadTasksMeta()) {
+            is NetworkResult.Success -> result.data
+            is NetworkResult.Error -> {
+                val message = result.exception.toUserMessage()
+                updateEffect { TaskDetailsEffect.ShowSnackBar(message) }
+                TasksMeta.EMPTY
+            }
+        }
+
+    /** Ошибка пользователей не скрывает детали: показываем snackbar и оставляем их пустыми. */
+    private suspend fun loadUsers(details: TaskDetails): List<ServiceUser> {
+        if (details.serviceId <= 0) return emptyList()
+        return when (val result = usersRepository.loadUsersByService(details.serviceId)) {
+            is NetworkResult.Success -> result.data
+            is NetworkResult.Error -> {
+                val message = result.exception.toUserMessage()
+                updateEffect { TaskDetailsEffect.ShowSnackBar(message) }
+                emptyList()
+            }
+        }
+    }
+
+    private fun handleAction(action: TaskAction) {
+        scope.launch(dispatcher) {
+            when (val result = actionsUseCase.execute(action)) {
+                is TaskActionResult.Success -> showInDevelopment()
+                is TaskActionResult.Error -> updateEffect {
+                    TaskDetailsEffect.ShowSnackBar(result.message)
+                }
+            }
+        }
+    }
+
+    private fun showInDevelopment() {
+        updateEffect { TaskDetailsEffect.ShowSnackBar(IN_DEVELOPMENT_MESSAGE) }
     }
 
     private fun resolveAssignee(details: TaskDetails, users: List<ServiceUser>): ServiceUser? {
@@ -105,5 +129,9 @@ internal class TaskDetailsViewModel(
             if (user != null) return user
         }
         return null
+    }
+
+    private companion object {
+        const val IN_DEVELOPMENT_MESSAGE = "В разработке"
     }
 }

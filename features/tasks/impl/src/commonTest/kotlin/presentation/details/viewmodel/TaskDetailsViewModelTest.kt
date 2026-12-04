@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import presentation.TasksSelectionStore
 import presentation.details.effect.TaskDetailsEffect
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -208,10 +209,27 @@ internal class TaskDetailsViewModelTest {
         )
     }
 
+    @Test
+    fun `marks the opened task as selected`(): TestResult = runTest {
+        val selectionStore = TasksSelectionStore()
+        createViewModel(
+            tasksRepository = FakeTasksRepository(detailsResult = NetworkResult.Success(details())),
+            selectionStore = selectionStore,
+        )
+        runCurrent()
+
+        assertEquals(
+            TASK_ID,
+            selectionStore.selectedTaskId.value,
+            "Открытая задача должна сохраниться в общем store",
+        )
+    }
+
     private fun TestScope.createViewModel(
         tasksRepository: TasksRepository,
         usersRepository: UsersRepository = FakeUsersRepository(),
         effects: MutableList<TaskDetailsEffect> = mutableListOf(),
+        selectionStore: TasksSelectionStore = TasksSelectionStore(),
     ): TaskDetailsViewModel {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -220,6 +238,7 @@ internal class TaskDetailsViewModelTest {
             tasksRepository = tasksRepository,
             usersRepository = usersRepository,
             actionsUseCase = TaskActionsUseCase(),
+            selectionStore = selectionStore,
             navigator = NoopAppNavigator,
             errorTextMapper = FakeErrorTextMapper(),
             dispatcher = dispatcher,

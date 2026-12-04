@@ -100,6 +100,7 @@ internal fun TasksPageContentCompact(
                                         .padding(horizontal = 16.dp),
                                     list = state.currentList,
                                     hasNextPage = state.hasNextPage,
+                                    selectedTaskId = state.selectedTaskId,
                                     onLastVisibleIndexChange = { index -> actions.changeLastVisibleIndex(index) }
                                 )
                             }
@@ -135,6 +136,7 @@ private fun TasksList(
     modifier: Modifier = Modifier,
     list: List<TaskModel>,
     hasNextPage: Boolean,
+    selectedTaskId: Int?,
     onLastVisibleIndexChange: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -159,7 +161,8 @@ private fun TasksList(
                     0 -> ListPosition.First
                     list.lastIndex -> ListPosition.Last
                     else -> ListPosition.Middle
-                }
+                },
+                selected = taskModel.id == selectedTaskId?.toLong(),
             )
         }
         if (!hasNextPage) {

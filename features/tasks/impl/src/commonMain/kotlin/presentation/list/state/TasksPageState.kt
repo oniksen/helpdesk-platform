@@ -7,4 +7,5 @@ internal data class TasksPageState(
     val currentList: List<TaskModel> = emptyList(),
     val hasNextPage: Boolean = false,
     val listCriticalError: String? = null,
+    val selectedTaskId: Int? = null,
 )

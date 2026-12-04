@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import presentation.TasksSelectionStore
 import presentation.list.effect.TasksPageEffect
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -400,6 +401,7 @@ internal class TasksPageViewModelTest {
             tasksRepository = repository,
             navigator = NoopAppNavigator,
             errorTextMapper = FakeErrorTextMapper(),
+            selectionStore = TasksSelectionStore(),
             dispatcher = dispatcher,
         )
     }

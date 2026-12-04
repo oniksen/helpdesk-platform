@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.datetime.number
+import navigation.TaskDetailsRoute
+import presentation.TasksSelectionStore
 import presentation.list.effect.TasksPageEffect
 import presentation.list.state.TasksPageState
 import kotlin.time.Duration.Companion.milliseconds
@@ -40,6 +42,7 @@ internal class TasksPageViewModel(
     private val tasksRepository: TasksRepository,
     private val navigator: AppNavigator,
     errorTextMapper: ErrorTextMapper,
+    private val selectionStore: TasksSelectionStore,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ): BaseViewModel<TasksPageState, TasksPageEffect>(TasksPageState(), errorTextMapper) {
     /** Кэш самих объектов. */
@@ -50,6 +53,11 @@ internal class TasksPageViewModel(
     private var pollingJob: Job? = null
 
     init {
+        scope.launch {
+            selectionStore.selectedTaskId.collect { selectedTaskId ->
+                updateState { copy(selectedTaskId = selectedTaskId) }
+            }
+        }
         pollingJob = scope.launch(start = CoroutineStart.LAZY) {
             tasksRepository.loadTasksMeta().getResultOrSendEffect { error -> onTasksMetaError(error) }
 
@@ -73,10 +81,15 @@ internal class TasksPageViewModel(
 
     fun sendIntent(intent: TasksPageIntent) {
         when (intent) {
-            is TasksPageIntent.OpenDetailsPage -> TODO()
+            is TasksPageIntent.OpenDetailsPage -> openDetailsPage(intent.id)
             TasksPageIntent.CancelJobs -> cancelScope()
             is TasksPageIntent.LastVisibleIndexChanged -> emitNewPage(intent.index)
         }
+    }
+
+    private fun openDetailsPage(id: Int) {
+        selectionStore.select(id)
+        navigator.navigate(TaskDetailsRoute(id))
     }
 
     private fun emitNewPage(lastIndex: Int) {

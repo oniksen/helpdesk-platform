@@ -17,6 +17,7 @@ import domain.usecase.buildTaskTimeline
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import presentation.TasksSelectionStore
 import presentation.details.effect.TaskDetailsEffect
 import presentation.details.state.TaskDetailsState
 
@@ -25,12 +26,15 @@ internal class TaskDetailsViewModel(
     private val tasksRepository: TasksRepository,
     private val usersRepository: UsersRepository,
     private val actionsUseCase: TaskActionsUseCase,
+    private val selectionStore: TasksSelectionStore,
     private val navigator: AppNavigator,
     errorTextMapper: ErrorTextMapper,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : BaseViewModel<TaskDetailsState, TaskDetailsEffect>(TaskDetailsState(), errorTextMapper) {
 
     init {
+        // Выбор сохраняется и после возврата назад: список продолжает выделять задачу.
+        selectionStore.select(taskId)
         load()
     }
 

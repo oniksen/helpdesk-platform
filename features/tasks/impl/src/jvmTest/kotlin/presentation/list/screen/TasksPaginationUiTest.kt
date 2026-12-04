@@ -40,6 +40,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.koin.test.KoinTest
 import org.koin.test.get
+import presentation.TasksSelectionStore
 import presentation.error.TasksErrorMessageMapper
 import presentation.list.screen.compact.TASKS_LIST_TEST_TAG
 import presentation.list.viewmodel.TasksPageViewModel
@@ -90,7 +91,15 @@ internal class TasksPaginationUiTest : KoinTest {
                 module {
                     single<TasksRepository> { mockRepository }
                     single<AppNavigator> { NoopAppNavigator }
-                    factory { TasksPageViewModel(get(), get(), TasksErrorMessageMapper()) }
+                    single { TasksSelectionStore() }
+                    factory {
+                        TasksPageViewModel(
+                            tasksRepository = get(),
+                            navigator = get(),
+                            errorTextMapper = TasksErrorMessageMapper(),
+                            selectionStore = get(),
+                        )
+                    }
                 }
             )
         }

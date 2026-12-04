@@ -44,7 +44,10 @@ internal class TaskDetailsViewModel(
             TaskDetailsIntent.Retry,
             -> load()
 
-            TaskDetailsIntent.Back -> updateEffect { TaskDetailsEffect.NavigateBack }
+            TaskDetailsIntent.Back -> {
+                navigator.popBackStack()
+                updateEffect { TaskDetailsEffect.NavigateBack }
+            }
             TaskDetailsIntent.OpenDiscussion,
             TaskDetailsIntent.ChangeInfo,
             -> showInDevelopment()

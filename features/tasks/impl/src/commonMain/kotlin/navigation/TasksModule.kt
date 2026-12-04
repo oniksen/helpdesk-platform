@@ -2,15 +2,6 @@ package navigation
 
 import AppNavigator
 import FeatureNavModule
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepositoryImpl
@@ -20,6 +11,7 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
 import presentation.TasksSelectionStore
+import presentation.details.screen.TaskDetailsPage
 import presentation.details.viewmodel.TaskDetailsViewModel
 import presentation.error.TasksErrorMessageMapper
 import presentation.list.screen.TasksPage
@@ -71,26 +63,9 @@ class TasksModule : FeatureNavModule {
                 errorTextMapper = TasksErrorMessageMapper(),
             )
 
-            // Экран деталей появится в следующей задаче; показываем временную заглушку.
-            TaskDetailsPlaceholder(taskDetailsViewModel)
+            TaskDetailsPage(taskDetailsViewModel = taskDetailsViewModel)
         }
 
         else -> error("Unsupported route: $key")
-    }
-}
-
-@Composable
-private fun TaskDetailsPlaceholder(taskDetailsViewModel: TaskDetailsViewModel) {
-    val state by taskDetailsViewModel.uiState.collectAsState()
-
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (state.loading) {
-            CircularProgressIndicator()
-        } else {
-            Text(text = "В разработке")
-        }
     }
 }

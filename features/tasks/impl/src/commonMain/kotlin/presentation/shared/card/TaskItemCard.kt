@@ -10,6 +10,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import domain.model.TaskModel
+import presentation.shared.label.CategoryLabel
+import presentation.shared.label.ServiceLabel
+import presentation.shared.label.StatusLabel
 import utils.ListPosition
 
 @Composable
@@ -66,22 +69,6 @@ internal fun TaskItemCard(
 }
 
 @Composable
-private fun ServiceLabel(value: String) {
-    Card(
-        colors = CardDefaults.cardColors().copy(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        ),
-    ) {
-        Text(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-}
-
-@Composable
 private fun TaskIdText(value: Long) {
     Text(
         text = "№ $value",
@@ -129,48 +116,4 @@ private fun Building(value: String) {
     )
 }
 
-@Composable
-private fun StatusLabel(value: String) {
-    Card(
-        colors = CardDefaults.cardColors().copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Text(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-}
-@Composable
-private fun CategoryLabel(value: String, colorHex: String) {
-    val color = colorHex.toComposeColor()
-    Card(
-        colors = CardDefaults.cardColors().copy(
-            containerColor = color.lightened(),
-            contentColor = color,
-        ),
-    ) {
-        Text(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-}
 
-private fun String.toComposeColor(): Color {
-    val hex = trim().removePrefix("#")
-    val value = hex.toLong(16)
-    return Color(0xFF000000L or value)
-}
-
-private fun Color.lightened(factor: Float = 0.6f): Color =
-    Color(
-        red = red + (1f - red) * factor,
-        green = green + (1f - green) * factor,
-        blue = blue + (1f - blue) * factor,
-        alpha = alpha,
-    )

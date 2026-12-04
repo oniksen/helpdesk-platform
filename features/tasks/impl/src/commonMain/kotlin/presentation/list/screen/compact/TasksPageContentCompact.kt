@@ -21,6 +21,7 @@ import domain.model.TaskModel
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import presentation.list.actions.TasksPageActions
 import presentation.list.effect.TasksPageEffect
 import presentation.list.screen.LocalTasksPageActions
 import presentation.shared.bars.AnimatedTabBar
@@ -101,6 +102,7 @@ internal fun TasksPageContentCompact(
                                     list = state.currentList,
                                     hasNextPage = state.hasNextPage,
                                     selectedTaskId = state.selectedTaskId,
+                                    actions = actions,
                                     onLastVisibleIndexChange = { index -> actions.changeLastVisibleIndex(index) }
                                 )
                             }
@@ -137,6 +139,7 @@ private fun TasksList(
     list: List<TaskModel>,
     hasNextPage: Boolean,
     selectedTaskId: Int?,
+    actions: TasksPageActions,
     onLastVisibleIndexChange: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -163,6 +166,7 @@ private fun TasksList(
                     else -> ListPosition.Middle
                 },
                 selected = taskModel.id == selectedTaskId?.toLong(),
+                onClick = { actions.openDetailsPage(taskModel.id.toInt()) },
             )
         }
         if (!hasNextPage) {

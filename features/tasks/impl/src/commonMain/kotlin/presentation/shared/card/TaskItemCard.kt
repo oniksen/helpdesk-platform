@@ -1,6 +1,7 @@
 package presentation.shared.card
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -21,6 +22,7 @@ internal fun TaskItemCard(
     data: TaskModel,
     listPosition: ListPosition,
     selected: Boolean = false,
+    onClick: () -> Unit = {},
 ) {
     val cardShape = when (listPosition) {
         ListPosition.First -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
@@ -29,7 +31,9 @@ internal fun TaskItemCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
         shape = cardShape,
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         colors = CardDefaults.cardColors().copy(

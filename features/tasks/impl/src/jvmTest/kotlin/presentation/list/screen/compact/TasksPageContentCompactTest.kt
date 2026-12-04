@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.DpSize
@@ -23,6 +24,7 @@ import presentation.list.screen.LocalTasksPageActions
 import presentation.shared.errors.LIST_LOAD_ERROR_TEST_TAG
 import presentation.list.state.TasksPageState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * Проверяет реакцию экрана на ошибку загрузки списка: при критической ошибке
@@ -177,12 +179,37 @@ internal class TasksPageContentCompactTest {
         onNodeWithText("Повторить").assertDoesNotExist()
     }
 
+    @Test
+    fun `opens details with the tapped task id`() = runComposeUiTest {
+        val openedIds = mutableListOf<Int>()
+        setContent {
+            TasksScreen(
+                state = TasksPageState(currentList = listOf(task), hasNextPage = false),
+                effect = MutableSharedFlow(),
+                actions = TasksPageActions(
+                    openDetailsPage = { openedIds += it },
+                    changeLastVisibleIndex = {},
+                    cancelJobs = {},
+                ),
+            )
+        }
+
+        onNodeWithText(task.title).performClick()
+
+        assertEquals(
+            listOf(task.id.toInt()),
+            openedIds,
+            "Клик по карточке должен открыть детали с id ${task.id}",
+        )
+    }
+
     @Composable
     private fun TasksScreen(
         state: TasksPageState,
         effect: SharedFlow<TasksPageEffect>,
+        actions: TasksPageActions = NoopActions,
     ) {
-        CompositionLocalProvider(LocalTasksPageActions provides NoopActions) {
+        CompositionLocalProvider(LocalTasksPageActions provides actions) {
             Box(Modifier.size(SCREEN_SIZE)) {
                 TasksPageContentCompact(state = state, effect = effect)
             }

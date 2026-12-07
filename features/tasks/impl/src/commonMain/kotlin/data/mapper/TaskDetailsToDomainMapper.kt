@@ -38,7 +38,7 @@ private fun TaskHistoryItemDto.toDomain(): TaskHistoryItem = TaskHistoryItem(
 
 private fun TaskReopenDto?.toDomain(): TaskCounters = TaskCounters(
     count = this?.countDto ?: 0,
-    history = this?.historyDto?.filterNotNull() ?: emptyList(),
+    history = this?.historyDto?.mapNotNull { it?.dateTimeDto } ?: emptyList(),
 )
 
 private fun TaskReworkDto?.toDomain(): TaskCounters = TaskCounters(
@@ -48,5 +48,5 @@ private fun TaskReworkDto?.toDomain(): TaskCounters = TaskCounters(
 
 private fun TaskRejectDto?.toDomain(): TaskCounters = TaskCounters(
     count = this?.countDto ?: 0,
-    history = this?.historyDto?.filterNotNull() ?: emptyList(),
+    history = this?.historyDto?.mapNotNull { it?.dateTimeDto } ?: emptyList(),
 )

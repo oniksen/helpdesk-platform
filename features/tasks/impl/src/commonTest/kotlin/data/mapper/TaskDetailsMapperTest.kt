@@ -5,7 +5,9 @@ import data.dto.StatusesDto
 import data.dto.TaskDetailsDto
 import data.dto.TaskHistoryItemDto
 import data.dto.TaskRejectDto
+import data.dto.TaskRejectHistoryItemDto
 import data.dto.TaskReopenDto
+import data.dto.TaskReopenHistoryItemDto
 import data.dto.TaskReworkDto
 import data.dto.TaskReworkHistoryItemDto
 import domain.model.Statuses
@@ -125,10 +127,17 @@ internal class TaskDetailsMapperTest {
                     completedDto = null,
                 ),
             ),
-            reopenDto = TaskReopenDto(countDto = 1, historyDto = listOf("2026-11-30 11:40:15", null)),
+            reopenDto = TaskReopenDto(
+                countDto = 1,
+                historyDto = listOf(null, TaskReopenHistoryItemDto(dateTimeDto = "25.04.2025 10:24:59")),
+            ),
             reworkDto = TaskReworkDto(
                 countDto = 1,
                 historyDto = listOf(null, TaskReworkHistoryItemDto(dateTimeDto = "03.12.2026 16:31:35")),
+            ),
+            rejectDto = TaskRejectDto(
+                countDto = 1,
+                historyDto = listOf(null, TaskRejectHistoryItemDto(dateTimeDto = "22.05.2025 11:16:32")),
             ),
         )
 
@@ -148,7 +157,7 @@ internal class TaskDetailsMapperTest {
         )
         assertTrue(result.history.single().completed.isEmpty(), "completed должен быть пустым для $dto")
         assertEquals(
-            listOf("2026-11-30 11:40:15"),
+            listOf("25.04.2025 10:24:59"),
             result.reopen.history,
             "Не отфильтрован reopen_history $dto",
         )
@@ -156,6 +165,11 @@ internal class TaskDetailsMapperTest {
             listOf("03.12.2026 16:31:35"),
             result.rework.history,
             "Не отфильтрован rework_history $dto",
+        )
+        assertEquals(
+            listOf("22.05.2025 11:16:32"),
+            result.reject.history,
+            "Не отфильтрован reject_history $dto",
         )
     }
 

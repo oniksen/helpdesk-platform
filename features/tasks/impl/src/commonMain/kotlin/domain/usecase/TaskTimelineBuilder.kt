@@ -44,10 +44,9 @@ internal fun buildTaskTimeline(details: TaskDetails, meta: TasksMeta): List<Task
         selected.add(next)
         next++
     }
-    // Время текущего шага — максимум из временных меток истории.
-    // `assigned` содержит идентификаторы пользователей, а не даты, поэтому не используется.
+    // Время текущего шага — максимум из всех меток времени в истории.
     val currentTimestamp = details.history
-        .flatMap { it.inProgress + it.completed }
+        .flatMap { it.assigned + it.inProgress + it.completed }
         .maxOrNull()
 
     return selected

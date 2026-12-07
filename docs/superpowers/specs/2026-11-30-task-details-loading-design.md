@@ -56,6 +56,6 @@
 
 ## Уточнения контракта, принятые как предположение
 
-- `history[].assigned` — список id (по аналогии со `statuses.assigned_users`), `history[].in_progress` и `history[].completed` — строки-временные метки (как в примере: `2026-11-30 11:40:15`).
+- `history[].assigned`, `history[].in_progress` и `history[].completed` — строки-временные метки (как в примере: `2026-11-30 11:40:15`); id пользователя в истории — `history[].user_id`.
 - `reopen_history`, `rework_history`, `reject_history` — строки; в примере массивы пустые. Если сервер присылает объекты, типы нужно уточнить до реализации.
 - `date_create`, `date_close` остаются строками в формате сервера (`30.11.2026 11:11:33`), без парсинга в даты.

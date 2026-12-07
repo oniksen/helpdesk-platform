@@ -109,7 +109,7 @@ internal class TaskTimelineBuilderTest {
             history = listOf(
                 TaskHistoryItem(
                     userId = 1,
-                    assigned = listOf(9999),
+                    assigned = listOf("2026-01-02T08:00:00"),
                     inProgress = listOf("2026-01-02T09:00:00"),
                     completed = listOf("2026-01-03T11:00:00"),
                 ),
@@ -123,6 +123,34 @@ internal class TaskTimelineBuilderTest {
             "2026-01-03T11:00:00",
             steps.last().timestamp,
             "Текущий шаг берёт максимальную дату из истории, игнорируя id назначенных пользователей",
+        )
+    }
+
+    @Test
+    fun `includes assigned timestamps when choosing current step time`() {
+        val meta = TasksMeta(
+            statuses = linkedMapOf(
+                "NEW" to "Новая",
+                "CLOSED" to "Закрыта",
+            ),
+        )
+        val details = details(status = "CLOSED").copy(
+            history = listOf(
+                TaskHistoryItem(
+                    userId = 10,
+                    assigned = listOf("2026-12-07 08:42:24"),
+                    inProgress = listOf("2026-12-07 08:42:06"),
+                    completed = emptyList(),
+                ),
+            ),
+        )
+
+        val steps = buildTaskTimeline(details, meta)
+
+        assertEquals(
+            "2026-12-07 08:42:24",
+            steps.last().timestamp,
+            "Текущий шаг берёт максимальную метку из истории",
         )
     }
 

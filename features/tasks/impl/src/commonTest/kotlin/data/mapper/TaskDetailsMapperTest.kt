@@ -42,7 +42,7 @@ internal class TaskDetailsMapperTest {
             historyDto = listOf(
                 TaskHistoryItemDto(
                     userIdDto = 39,
-                    assignedDto = listOf(12),
+                    assignedDto = listOf("2026-11-30 11:40:15"),
                     inProgressDto = listOf("2026-11-30 11:40:15"),
                     completedDto = emptyList(),
                 ),
@@ -70,7 +70,11 @@ internal class TaskDetailsMapperTest {
         )
         assertEquals(1, result.history.size, "Неверная история для деталей $dto")
         assertEquals(39, result.history.single().userId, "Неверный пользователь в истории $dto")
-        assertEquals(listOf(12), result.history.single().assigned, "Неверные назначения в истории $dto")
+        assertEquals(
+            listOf("2026-11-30 11:40:15"),
+            result.history.single().assigned,
+            "Неверные метки назначения в истории $dto",
+        )
         assertEquals(
             listOf("2026-11-30 11:40:15"),
             result.history.single().inProgress,
@@ -119,7 +123,7 @@ internal class TaskDetailsMapperTest {
                 null,
                 TaskHistoryItemDto(
                     userIdDto = 39,
-                    assignedDto = listOf(null, 12),
+                    assignedDto = listOf(null, "2026-11-30 11:40:15"),
                     inProgressDto = listOf("2026-11-30 11:40:15", null),
                     completedDto = null,
                 ),
@@ -131,7 +135,11 @@ internal class TaskDetailsMapperTest {
 
         assertEquals(listOf("8-953-356-03-97"), result.contacts, "Не отфильтрованы контакты $dto")
         assertEquals(1, result.history.size, "Не отфильтрована история $dto")
-        assertEquals(listOf(12), result.history.single().assigned, "Не отфильтрованы назначения $dto")
+        assertEquals(
+            listOf("2026-11-30 11:40:15"),
+            result.history.single().assigned,
+            "Не отфильтрованы метки назначения $dto",
+        )
         assertEquals(
             listOf("2026-11-30 11:40:15"),
             result.history.single().inProgress,

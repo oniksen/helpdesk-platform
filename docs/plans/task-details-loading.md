@@ -18,7 +18,7 @@
 - Адрес запроса: HTTPS, хост `helpdesk.lpmti.ru`, путь `help-desk/v3/tasks/<id>`; `id` — сегмент пути, не query-параметр.
 - `safeNetworkCall`, `NetworkResult`, `AppException`, `KtorClient` не менять; HTTP 400 → `NetworkResult.Error(AppException.Network.ServerError(400, ...))`, тело `{"message": ...}` не разбирается.
 - Тело ошибки и `unknown_task` в UI не пробрасывать (отдельная задача на общий слой ошибок).
-- `history[].assigned` — `List<Int>` (id), `history[].in_progress` / `completed` и `*_history` — `List<String>` (временные метки); `service_id` — число; даты остаются строками формата `30.11.2026 11:11:33`.
+- `history[].assigned`, `history[].in_progress`, `history[].completed` и `*_history` — `List<String>` (временные метки); id пользователя в истории — `history[].user_id`; `service_id` — число; даты остаются строками формата `30.11.2026 11:11:33`.
 - Значения по умолчанию в маппере: «Не указано», «Не указан инициатор», `CURRENT`, `false`, пустые списки, `0` для счётчиков; отсутствующий `id` — ошибка, как в `TaskDataDto.toDomain()`.
 - Комментарии на русском; `kotlin.code.style=official`.
 - Имена тестов — английская фраза в backticks, нижний регистр, без точки; сообщения ассертов на русском с входными данными; однотипные случаи — таблицей.

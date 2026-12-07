@@ -62,6 +62,23 @@ internal class TaskDetailsRepositoryTest {
     }
 
     @Test
+    fun `parses timestamp strings in assigned history field`() = runTest {
+        val engine = MockEngine { respond(ASSIGNED_TIMESTAMPS_JSON, headers = JSON_HEADERS) }
+        val repository = TasksRepositoryImpl(FakeKtorClient(engine))
+
+        val result = repository.loadTaskDetails(6986)
+
+        check(result is NetworkResult.Success<*>) { "Ожидался успешный ответ с assigned-метками: $result" }
+        val data = result.data as domain.model.TaskDetails
+        assertEquals(
+            listOf("2026-12-07 08:42:06"),
+            data.history.single().assigned,
+            "Метки assigned должны разбираться как строки: $result",
+        )
+        assertEquals(10, data.statuses.completedUsersDto.single(), "Неверный пользователь в статусе: $result")
+    }
+
+    @Test
     fun `returns server error for unknown task`() = runTest {
         val engine = MockEngine {
             respond("""{"message":"unknown_task"}""", HttpStatusCode.BadRequest, JSON_HEADERS)
@@ -127,6 +144,41 @@ internal class TaskDetailsRepositoryTest {
                   "assigned": [],
                   "in_progress": ["2026-11-30 11:40:15"],
                   "completed": []
+                }
+              ],
+              "reopen": { "reopen_count": null, "reopen_history": [] },
+              "rework": { "rework_count": null, "rework_history": [] },
+              "reject": { "reject_count": null, "reject_history": [] }
+            }
+        """.trimIndent()
+
+        val ASSIGNED_TIMESTAMPS_JSON = """
+            {
+              "id": 6986,
+              "title": "ОАО \"Ленполиграфмаш\"",
+              "description": "28 корп. 2 эт. ПЭО",
+              "date_create": "07.12.2026 08:41:50",
+              "date_close": "07.12.2026 08:42:47",
+              "service_id": 11,
+              "initiator": "Сеничева Светлана",
+              "contacts": ["234-85-50"],
+              "building": 244,
+              "floor": "2",
+              "room": null,
+              "status": "CLOSED",
+              "commercial": false,
+              "category": "CURRENT",
+              "statuses": {
+                "assigned_users": [],
+                "in_progress_users": [],
+                "completed_users": [10]
+              },
+              "history": [
+                {
+                  "user_id": 10,
+                  "assigned": ["2026-12-07 08:42:06"],
+                  "in_progress": ["2026-12-07 08:42:06"],
+                  "completed": ["2026-12-07 08:42:24"]
                 }
               ],
               "reopen": { "reopen_count": null, "reopen_history": [] },

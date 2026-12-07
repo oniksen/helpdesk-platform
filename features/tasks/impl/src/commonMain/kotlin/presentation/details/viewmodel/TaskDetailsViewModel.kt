@@ -66,7 +66,6 @@ internal class TaskDetailsViewModel(
                     updateState { copy(loading = false, details = null, error = message) }
                     updateEffect { TaskDetailsEffect.ShowSnackBar(message) }
                 }
-
                 is NetworkResult.Success -> {
                     val details = result.data
                     val users = loadUsers(details)
@@ -129,7 +128,9 @@ internal class TaskDetailsViewModel(
         val candidates = buildList {
             addAll(details.statuses.inProgressUsersDto)
             addAll(details.statuses.assignedUsersDto)
-            addAll(details.history.flatMap { it.assigned })
+            addAll(details.statuses.completedUsersDto)
+            // В истории `assigned` содержит метки времени, а id пользователя — `user_id`.
+            addAll(details.history.mapNotNull { it.userId })
         }
         for (id in candidates) {
             val user = users.firstOrNull { it.id == id }

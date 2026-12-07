@@ -11,7 +11,7 @@ import createAuthorizationObject
 import createQrCodeScanner
 
 import navigation.SettingsModule
-import navigation.TasksPageModule
+import navigation.TasksModule
 import navigation.TasksPageRoute
 import org.koin.core.Koin
 import org.koin.core.module.Module
@@ -29,7 +29,7 @@ import org.koin.dsl.module
 class WebAppDefinition : AppDefinition {
     // Модуль фич-навигации (внутренняя навигация MainNavigation)
     private val featuresNavModule = module {
-        single { TasksPageModule() } bind FeatureNavModule::class
+        single { TasksModule() } bind FeatureNavModule::class
         single { SettingsModule() } bind FeatureNavModule::class
     }
 

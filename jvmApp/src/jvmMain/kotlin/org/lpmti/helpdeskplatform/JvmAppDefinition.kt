@@ -19,7 +19,7 @@ import AuthorizationScreenRoute
 import navigation.AuthorizationScreenModule
 
 import navigation.SettingsModule
-import navigation.TasksPageModule
+import navigation.TasksModule
 import org.koin.core.Koin
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -33,7 +33,7 @@ import java.util.Locale
 
 class JvmAppDefinition : AppDefinition {
     private val featuresNavModule = module {
-        single { TasksPageModule() } bind FeatureNavModule::class
+        single { TasksModule() } bind FeatureNavModule::class
         single { SettingsModule() } bind FeatureNavModule::class
     }
 

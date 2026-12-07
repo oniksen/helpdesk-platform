@@ -4,8 +4,13 @@ import AppException
 import AppNavigator
 import ErrorTextMapper
 import NetworkResult
-import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepository
+import dev.mokkery.MockMode.autoUnit
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
 import domain.intent.list.TasksPageIntent
 import domain.model.Filters
 import domain.model.Pagination
@@ -46,7 +51,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `shows a friendly message for a server error`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { _, _ ->
+        repository = tasksRepository { _, _ ->
             NetworkResult.Error(AppException.Network.ServerError(500, "Ошибка сервера: 500"))
         },
     ) { viewModel, repository ->
@@ -62,7 +67,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `does not repeat the same snackbar while the error persists`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { _, _ ->
+        repository = tasksRepository { _, _ ->
             NetworkResult.Error(AppException.Network.NoInternet())
         },
     ) { viewModel, repository ->
@@ -82,7 +87,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `stops polling after a critical list error`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { _, _ ->
+        repository = tasksRepository { _, _ ->
             NetworkResult.Error(AppException.TasksException.ListIncorrectProp())
         },
     ) { viewModel, repository ->
@@ -103,7 +108,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `sets the critical error when a later page fails with 400`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { page, _ ->
+        repository = tasksRepository { page, _ ->
             if (page == 1) {
                 NetworkResult.Success(tasksPage(page))
             } else {
@@ -131,7 +136,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `keeps loaded tasks when the next page fails with a network error`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { page, _ ->
+        repository = tasksRepository { page, _ ->
             if (page == 1) {
                 NetworkResult.Success(tasksPage(page))
             } else {
@@ -156,7 +161,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `does not stop polling when the list is successfully empty`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { page, _ ->
+        repository = tasksRepository { page, _ ->
             NetworkResult.Success(emptyTasksPage(page))
         },
     ) { viewModel, repository ->
@@ -178,7 +183,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `keeps polling and recovers after a network error on the first page`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { page, attempt ->
+        repository = tasksRepository { page, attempt ->
             if (attempt == 1) {
                 NetworkResult.Error(AppException.Network.NoInternet())
             } else {
@@ -203,7 +208,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `shows a server error snackbar on the first page without warning`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { _, _ ->
+        repository = tasksRepository { _, _ ->
             NetworkResult.Error(AppException.Network.ServerError(500, "Ошибка сервера: 500"))
         },
     ) { viewModel, repository ->
@@ -222,7 +227,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `recovers the next page after a non-critical error`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { page, attempt ->
+        repository = tasksRepository { page, attempt ->
             when {
                 page == 1 -> NetworkResult.Success(tasksPage(page))
                 attempt == 1 -> NetworkResult.Error(AppException.Network.NoInternet())
@@ -249,7 +254,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `shows a new snackbar when the error message changes`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { _, attempt ->
+        repository = tasksRepository { _, attempt ->
             if (attempt == 1) {
                 NetworkResult.Error(AppException.Network.NoInternet())
             } else {
@@ -271,7 +276,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `shows the same snackbar again after a successful load`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { page, attempt ->
+        repository = tasksRepository { page, attempt ->
             when (attempt) {
                 1 -> NetworkResult.Error(AppException.Network.NoInternet())
                 2 -> NetworkResult.Success(tasksPage(page))
@@ -304,7 +309,7 @@ internal class TasksPageViewModelTest {
 
         cases.forEach { (error, expectedMessage) ->
             val viewModel = createViewModel(
-                FakeTasksRepository { _, _ -> NetworkResult.Error(error) },
+                tasksRepository { _, _ -> NetworkResult.Error(error) }.mock,
             )
             val effects = collectEffects(viewModel)
             runCurrent()
@@ -321,7 +326,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `shows only a snackbar when metadata loading fails`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository(
+        repository = tasksRepository(
             metaResult = NetworkResult.Error(AppException.Network.ServerError(500, "Ошибка сервера: 500")),
             result = { page, _ -> NetworkResult.Success(tasksPage(page)) },
         ),
@@ -339,7 +344,7 @@ internal class TasksPageViewModelTest {
         val firstPageResult = CompletableDeferred<NetworkResult<TasksPage>>()
 
         return runViewModelTest(
-            repository = FakeTasksRepository { page, _ ->
+            repository = tasksRepository { page, _ ->
                 if (page == 1) {
                     firstPageResult.await()
                 } else {
@@ -363,7 +368,7 @@ internal class TasksPageViewModelTest {
 
     @Test
     fun `handles an empty next page without error`(): TestResult = runViewModelTest(
-        repository = FakeTasksRepository { page, _ ->
+        repository = tasksRepository { page, _ ->
             if (page == 1) {
                 NetworkResult.Success(tasksPage(page))
             } else {
@@ -383,10 +388,10 @@ internal class TasksPageViewModelTest {
     }
 
     private fun runViewModelTest(
-        repository: FakeTasksRepository,
-        block: suspend TestScope.(TasksPageViewModel, FakeTasksRepository) -> Unit,
+        repository: TasksRepositoryStub,
+        block: suspend TestScope.(TasksPageViewModel, TasksRepositoryStub) -> Unit,
     ): TestResult = runTest {
-        val viewModel = createViewModel(repository)
+        val viewModel = createViewModel(repository.mock)
         try {
             block(viewModel, repository)
         } finally {
@@ -399,8 +404,8 @@ internal class TasksPageViewModelTest {
         Dispatchers.setMain(dispatcher)
         return TasksPageViewModel(
             tasksRepository = repository,
-            navigator = NoopAppNavigator,
-            errorTextMapper = FakeErrorTextMapper(),
+            navigator = mock(autoUnit),
+            errorTextMapper = errorTextMapper(),
             selectionStore = TasksSelectionStore(),
             dispatcher = dispatcher,
         )
@@ -458,47 +463,37 @@ internal class TasksPageViewModelTest {
     private fun List<TasksPageEffect>.snackbarMessages(): List<String> =
         filterIsInstance<TasksPageEffect.ShowSnackBar>().map { it.message }
 
-    /**
-     * Повторяет ожидаемые в тестах тексты без загрузки compose-ресурсов.
-     */
-    private class FakeErrorTextMapper : ErrorTextMapper {
-        override suspend fun map(error: Throwable): String = when (error) {
-            is AppException.TasksException -> "Не удалось загрузить список задач"
-            is AppException.Network.NoInternet -> "Нет подключения к интернету"
-            is AppException.Network.Timeout -> "Время ожидания истекло"
-            is AppException.Network.ServerError -> "Сервис временно недоступен"
-            else -> "Не удалось загрузить задачи"
-        }
+    private class TasksRepositoryStub(
+        val mock: TasksRepository,
+        val requestedPages: MutableList<Int>,
+    )
 
-        override suspend fun map(userMessageKey: String): String = "Не удалось загрузить список задач"
-    }
-
-    private class FakeTasksRepository(
-        private val metaResult: NetworkResult<TasksMeta> = NetworkResult.Success(TasksMeta.EMPTY),
-        private val result: suspend (page: Int, attempt: Int) -> NetworkResult<TasksPage>,
-    ) : TasksRepository {
+    private fun tasksRepository(
+        metaResult: NetworkResult<TasksMeta> = NetworkResult.Success(TasksMeta.EMPTY),
+        result: suspend (page: Int, attempt: Int) -> NetworkResult<TasksPage>,
+    ): TasksRepositoryStub {
         val requestedPages = mutableListOf<Int>()
-
-        override suspend fun loadPage(
-            page: Int,
-            pageSize: Int,
-            filters: Filters,
-            sort: Sort,
-        ): NetworkResult<TasksPage> {
-            requestedPages += page
-            return result(page, requestedPages.count { it == page })
+        val mock = mock<TasksRepository> {
+            everySuspend { loadPage(any(), any(), any(), any()) } calls { (page: Int) ->
+                requestedPages += page
+                result(page, requestedPages.count { it == page })
+            }
+            everySuspend { loadTasksMeta() } returns metaResult
         }
-
-        override suspend fun loadTaskDetails(taskId: Int): NetworkResult<TaskDetails> =
-            error("Не используется в тестах")
-
-        override suspend fun loadTasksMeta(): NetworkResult<TasksMeta> = metaResult
+        return TasksRepositoryStub(mock, requestedPages)
     }
 
-    private object NoopAppNavigator : AppNavigator {
-        override fun navigate(route: NavKey) = Unit
-        override fun popBackStack() = Unit
-        override fun navigateAndClearBackStack(route: NavKey) = Unit
+    private fun errorTextMapper(): ErrorTextMapper = mock {
+        everySuspend { map(any<Throwable>()) } calls { (error: Throwable) ->
+            when (error) {
+                is AppException.TasksException -> "Не удалось загрузить список задач"
+                is AppException.Network.NoInternet -> "Нет подключения к интернету"
+                is AppException.Network.Timeout -> "Время ожидания истекло"
+                is AppException.Network.ServerError -> "Сервис временно недоступен"
+                else -> "Не удалось загрузить задачи"
+            }
+        }
+        everySuspend { map(any<String>()) } returns "Не удалось загрузить список задач"
     }
 
     private companion object {

@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class TaskHistoryItemDto(
     @SerialName("user_id") val userIdDto: Int? = null,
-    @SerialName("assigned") val assignedDto: List<Int?>? = null,
+    @SerialName("assigned") val assignedDto: List<String?>? = null,
     @SerialName("in_progress") val inProgressDto: List<String?>? = null,
     @SerialName("completed") val completedDto: List<String?>? = null,
 )

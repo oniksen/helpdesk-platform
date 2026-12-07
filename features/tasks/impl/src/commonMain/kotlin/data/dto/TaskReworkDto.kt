@@ -7,5 +7,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class TaskReworkDto(
     @SerialName("rework_count") val countDto: Int? = null,
-    @SerialName("rework_history") val historyDto: List<String?>? = null,
+    @SerialName("rework_history") val historyDto: List<TaskReworkHistoryItemDto?>? = null,
 )

@@ -4,9 +4,17 @@ import AppException
 import AppNavigator
 import ErrorTextMapper
 import NetworkResult
-import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepository
 import data.repository.UsersRepository
+import dev.mokkery.MockMode.autoUnit
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.not
+import dev.mokkery.verifySuspend
 import domain.intent.details.TaskDetailsIntent
 import domain.model.Filters
 import domain.model.ServiceUser
@@ -15,6 +23,7 @@ import domain.model.Statuses
 import domain.model.TaskAction
 import domain.model.TaskCounters
 import domain.model.TaskDetails
+import domain.model.TaskHistoryItem
 import domain.model.TasksMeta
 import domain.model.TasksPage
 import domain.usecase.TaskActionsUseCase
@@ -48,11 +57,11 @@ internal class TaskDetailsViewModelTest {
 
     @Test
     fun `loads details users and assignee`(): TestResult = runTest {
-        val usersRepository = FakeUsersRepository(
-            result = NetworkResult.Success(listOf(user(id = ASSIGNEE_ID))),
-        )
+        val usersRepository = mock<UsersRepository> {
+            everySuspend { loadUsersByService(any()) } returns NetworkResult.Success(listOf(user(id = ASSIGNEE_ID)))
+        }
         val viewModel = createViewModel(
-            tasksRepository = FakeTasksRepository(
+            tasksRepository = tasksRepository(
                 detailsResult = NetworkResult.Success(details(inProgressUsers = listOf(ASSIGNEE_ID))),
             ),
             usersRepository = usersRepository,
@@ -62,11 +71,7 @@ internal class TaskDetailsViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.loading, "Загрузка должна завершиться")
         assertEquals(TASK_ID, state.details?.id, "Детали должны попасть в состояние")
-        assertEquals(
-            listOf(SERVICE_ID),
-            usersRepository.requestedServiceIds,
-            "Пользователи запрашиваются по сервису задачи",
-        )
+        verifySuspend { usersRepository.loadUsersByService(SERVICE_ID) }
         assertEquals(listOf(ASSIGNEE_ID), state.serviceUsers.map { it.id }, "Пользователи сервиса сохраняются")
         assertEquals(
             "Кузьмин Константин Андреевич",
@@ -76,10 +81,42 @@ internal class TaskDetailsViewModelTest {
     }
 
     @Test
-    fun `does not request users for zero service id`(): TestResult = runTest {
-        val usersRepository = FakeUsersRepository(result = NetworkResult.Success(listOf(user(id = ASSIGNEE_ID))))
+    fun `resolves assignee from history user id`(): TestResult = runTest {
         val viewModel = createViewModel(
-            tasksRepository = FakeTasksRepository(
+            tasksRepository = tasksRepository(
+                detailsResult = NetworkResult.Success(
+                    details().copy(
+                        history = listOf(
+                            TaskHistoryItem(
+                                userId = ASSIGNEE_ID,
+                                assigned = listOf("2026-12-07 08:42:06"),
+                                inProgress = emptyList(),
+                                completed = emptyList(),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            usersRepository = usersRepository(
+                result = NetworkResult.Success(listOf(user(id = ASSIGNEE_ID))),
+            ),
+        )
+        runCurrent()
+
+        assertEquals(
+            "Кузьмин Константин Андреевич",
+            viewModel.uiState.value.assignee?.fullName,
+            "Исполнитель определяется по user_id из истории",
+        )
+    }
+
+    @Test
+    fun `does not request users for zero service id`(): TestResult = runTest {
+        val usersRepository = mock<UsersRepository> {
+            everySuspend { loadUsersByService(any()) } returns NetworkResult.Success(listOf(user(id = ASSIGNEE_ID)))
+        }
+        val viewModel = createViewModel(
+            tasksRepository = tasksRepository(
                 detailsResult = NetworkResult.Success(
                     details(serviceId = 0, inProgressUsers = listOf(ASSIGNEE_ID)),
                 ),
@@ -88,7 +125,7 @@ internal class TaskDetailsViewModelTest {
         )
         runCurrent()
 
-        assertTrue(usersRepository.requestedServiceIds.isEmpty(), "Для serviceId = 0 пользователи не запрашиваются")
+        verifySuspend(not) { usersRepository.loadUsersByService(any()) }
         assertNotNull(viewModel.uiState.value.details, "Детали загружаются независимо от сервиса")
         assertNull(viewModel.uiState.value.assignee, "Без загруженных пользователей исполнитель неизвестен")
         assertTrue(viewModel.uiState.value.serviceUsers.isEmpty(), "Пользователи сервиса остаются пустыми")
@@ -97,10 +134,10 @@ internal class TaskDetailsViewModelTest {
     @Test
     fun `hides assignee when the user is missing`(): TestResult = runTest {
         val viewModel = createViewModel(
-            tasksRepository = FakeTasksRepository(
+            tasksRepository = tasksRepository(
                 detailsResult = NetworkResult.Success(details(inProgressUsers = listOf(MISSING_USER_ID))),
             ),
-            usersRepository = FakeUsersRepository(result = NetworkResult.Success(listOf(user(id = ASSIGNEE_ID)))),
+            usersRepository = usersRepository(result = NetworkResult.Success(listOf(user(id = ASSIGNEE_ID)))),
         )
         runCurrent()
 
@@ -112,10 +149,10 @@ internal class TaskDetailsViewModelTest {
     fun `keeps details when users fail`(): TestResult = runTest {
         val effects = mutableListOf<TaskDetailsEffect>()
         val viewModel = createViewModel(
-            tasksRepository = FakeTasksRepository(
+            tasksRepository = tasksRepository(
                 detailsResult = NetworkResult.Success(details(inProgressUsers = listOf(ASSIGNEE_ID))),
             ),
-            usersRepository = FakeUsersRepository(result = NetworkResult.Error(AppException.Network.NoInternet())),
+            usersRepository = usersRepository(result = NetworkResult.Error(AppException.Network.NoInternet())),
             effects = effects,
         )
         runCurrent()
@@ -133,7 +170,7 @@ internal class TaskDetailsViewModelTest {
     fun `shows error state when details fail`(): TestResult = runTest {
         val effects = mutableListOf<TaskDetailsEffect>()
         val viewModel = createViewModel(
-            tasksRepository = FakeTasksRepository(
+            tasksRepository = tasksRepository(
                 detailsResult = NetworkResult.Error(AppException.Network.ServerError(500, "Ошибка сервера: 500")),
             ),
             effects = effects,
@@ -155,7 +192,7 @@ internal class TaskDetailsViewModelTest {
     fun `shows placeholder snackbar for an action`(): TestResult = runTest {
         val effects = mutableListOf<TaskDetailsEffect>()
         val viewModel = createViewModel(
-            tasksRepository = FakeTasksRepository(detailsResult = NetworkResult.Success(details())),
+            tasksRepository = tasksRepository(detailsResult = NetworkResult.Success(details())),
             effects = effects,
         )
         runCurrent()
@@ -174,7 +211,7 @@ internal class TaskDetailsViewModelTest {
     fun `shows placeholder snackbar for every task action`(): TestResult = runTest {
         val effects = mutableListOf<TaskDetailsEffect>()
         val viewModel = createViewModel(
-            tasksRepository = FakeTasksRepository(detailsResult = NetworkResult.Success(details())),
+            tasksRepository = tasksRepository(detailsResult = NetworkResult.Success(details())),
             effects = effects,
         )
         runCurrent()
@@ -195,7 +232,7 @@ internal class TaskDetailsViewModelTest {
     fun `navigates back`(): TestResult = runTest {
         val effects = mutableListOf<TaskDetailsEffect>()
         val viewModel = createViewModel(
-            tasksRepository = FakeTasksRepository(detailsResult = NetworkResult.Success(details())),
+            tasksRepository = tasksRepository(detailsResult = NetworkResult.Success(details())),
             effects = effects,
         )
         runCurrent()
@@ -213,7 +250,7 @@ internal class TaskDetailsViewModelTest {
     fun `marks the opened task as selected`(): TestResult = runTest {
         val selectionStore = TasksSelectionStore()
         createViewModel(
-            tasksRepository = FakeTasksRepository(detailsResult = NetworkResult.Success(details())),
+            tasksRepository = tasksRepository(detailsResult = NetworkResult.Success(details())),
             selectionStore = selectionStore,
         )
         runCurrent()
@@ -227,7 +264,7 @@ internal class TaskDetailsViewModelTest {
 
     private fun TestScope.createViewModel(
         tasksRepository: TasksRepository,
-        usersRepository: UsersRepository = FakeUsersRepository(),
+        usersRepository: UsersRepository = usersRepository(),
         effects: MutableList<TaskDetailsEffect> = mutableListOf(),
         selectionStore: TasksSelectionStore = TasksSelectionStore(),
     ): TaskDetailsViewModel {
@@ -239,8 +276,8 @@ internal class TaskDetailsViewModelTest {
             usersRepository = usersRepository,
             actionsUseCase = TaskActionsUseCase(),
             selectionStore = selectionStore,
-            navigator = NoopAppNavigator,
-            errorTextMapper = FakeErrorTextMapper(),
+            navigator = appNavigator(),
+            errorTextMapper = errorTextMapper(),
             dispatcher = dispatcher,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -292,50 +329,33 @@ internal class TaskDetailsViewModelTest {
         groups = emptyList(),
     )
 
-    private class FakeTasksRepository(
-        private val metaResult: NetworkResult<TasksMeta> = NetworkResult.Success(TasksMeta.EMPTY),
-        private val detailsResult: NetworkResult<TaskDetails>,
-    ) : TasksRepository {
-        override suspend fun loadPage(
-            page: Int,
-            pageSize: Int,
-            filters: Filters,
-            sort: Sort,
-        ): NetworkResult<TasksPage> = error("Не используется в тестах")
-
-        override suspend fun loadTaskDetails(taskId: Int): NetworkResult<TaskDetails> = detailsResult
-
-        override suspend fun loadTasksMeta(): NetworkResult<TasksMeta> = metaResult
+    private fun tasksRepository(
+        detailsResult: NetworkResult<TaskDetails>,
+        metaResult: NetworkResult<TasksMeta> = NetworkResult.Success(TasksMeta.EMPTY),
+    ): TasksRepository = mock {
+        everySuspend { loadTaskDetails(any()) } returns detailsResult
+        everySuspend { loadTasksMeta() } returns metaResult
     }
 
-    private class FakeUsersRepository(
-        private val result: NetworkResult<List<ServiceUser>> = NetworkResult.Success(emptyList()),
-    ) : UsersRepository {
-        val requestedServiceIds = mutableListOf<Int>()
+    private fun usersRepository(
+        result: NetworkResult<List<ServiceUser>> = NetworkResult.Success(emptyList()),
+    ): UsersRepository = mock {
+        everySuspend { loadUsersByService(any()) } returns result
+    }
 
-        override suspend fun loadUsersByService(serviceId: Int): NetworkResult<List<ServiceUser>> {
-            requestedServiceIds += serviceId
-            return result
+    private fun errorTextMapper(): ErrorTextMapper = mock {
+        everySuspend { map(any<Throwable>()) } calls { (error: Throwable) ->
+            when (error) {
+                is AppException.Network.NoInternet -> "Нет подключения к интернету"
+                is AppException.Network.Timeout -> "Время ожидания истекло"
+                is AppException.Network.ServerError -> "Сервис временно недоступен"
+                else -> "Не удалось загрузить задачу"
+            }
         }
+        everySuspend { map(any<String>()) } returns "Не удалось загрузить задачу"
     }
 
-    private class FakeErrorTextMapper : ErrorTextMapper {
-        override suspend fun map(error: Throwable): String = when (error) {
-            is AppException.Network.NoInternet -> "Нет подключения к интернету"
-            is AppException.Network.Timeout -> "Время ожидания истекло"
-            is AppException.Network.ServerError -> "Сервис временно недоступен"
-            is AppException.TasksException -> "Не удалось загрузить задачу"
-            else -> "Не удалось загрузить задачу"
-        }
-
-        override suspend fun map(userMessageKey: String): String = "Не удалось загрузить задачу"
-    }
-
-    private object NoopAppNavigator : AppNavigator {
-        override fun navigate(route: NavKey) = Unit
-        override fun popBackStack() = Unit
-        override fun navigateAndClearBackStack(route: NavKey) = Unit
-    }
+    private fun appNavigator(): AppNavigator = mock(autoUnit)
 
     private companion object {
         const val TASK_ID = 42

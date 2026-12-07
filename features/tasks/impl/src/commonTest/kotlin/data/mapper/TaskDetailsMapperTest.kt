@@ -5,8 +5,11 @@ import data.dto.StatusesDto
 import data.dto.TaskDetailsDto
 import data.dto.TaskHistoryItemDto
 import data.dto.TaskRejectDto
+import data.dto.TaskRejectHistoryItemDto
 import data.dto.TaskReopenDto
+import data.dto.TaskReopenHistoryItemDto
 import data.dto.TaskReworkDto
+import data.dto.TaskReworkHistoryItemDto
 import domain.model.Statuses
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,7 +45,7 @@ internal class TaskDetailsMapperTest {
             historyDto = listOf(
                 TaskHistoryItemDto(
                     userIdDto = 39,
-                    assignedDto = listOf(12),
+                    assignedDto = listOf("2026-11-30 11:40:15"),
                     inProgressDto = listOf("2026-11-30 11:40:15"),
                     completedDto = emptyList(),
                 ),
@@ -70,7 +73,7 @@ internal class TaskDetailsMapperTest {
         )
         assertEquals(1, result.history.size, "Неверная история для деталей $dto")
         assertEquals(39, result.history.single().userId, "Неверный пользователь в истории $dto")
-        assertEquals(listOf(12), result.history.single().assigned, "Неверные назначения в истории $dto")
+        assertEquals(listOf("2026-11-30 11:40:15"), result.history.single().assigned, "Неверные метки назначения $dto")
         assertEquals(
             listOf("2026-11-30 11:40:15"),
             result.history.single().inProgress,
@@ -119,19 +122,34 @@ internal class TaskDetailsMapperTest {
                 null,
                 TaskHistoryItemDto(
                     userIdDto = 39,
-                    assignedDto = listOf(null, 12),
+                    assignedDto = listOf(null, "2026-11-30 11:40:15"),
                     inProgressDto = listOf("2026-11-30 11:40:15", null),
                     completedDto = null,
                 ),
             ),
-            reopenDto = TaskReopenDto(countDto = 1, historyDto = listOf("2026-11-30 11:40:15", null)),
+            reopenDto = TaskReopenDto(
+                countDto = 1,
+                historyDto = listOf(null, TaskReopenHistoryItemDto(dateTimeDto = "25.04.2025 10:24:59")),
+            ),
+            reworkDto = TaskReworkDto(
+                countDto = 1,
+                historyDto = listOf(null, TaskReworkHistoryItemDto(dateTimeDto = "03.12.2026 16:31:35")),
+            ),
+            rejectDto = TaskRejectDto(
+                countDto = 1,
+                historyDto = listOf(null, TaskRejectHistoryItemDto(dateTimeDto = "22.05.2025 11:16:32")),
+            ),
         )
 
         val result = dto.toDomain()
 
         assertEquals(listOf("8-953-356-03-97"), result.contacts, "Не отфильтрованы контакты $dto")
         assertEquals(1, result.history.size, "Не отфильтрована история $dto")
-        assertEquals(listOf(12), result.history.single().assigned, "Не отфильтрованы назначения $dto")
+        assertEquals(
+            listOf("2026-11-30 11:40:15"),
+            result.history.single().assigned,
+            "Не отфильтрованы метки назначения $dto",
+        )
         assertEquals(
             listOf("2026-11-30 11:40:15"),
             result.history.single().inProgress,
@@ -139,9 +157,19 @@ internal class TaskDetailsMapperTest {
         )
         assertTrue(result.history.single().completed.isEmpty(), "completed должен быть пустым для $dto")
         assertEquals(
-            listOf("2026-11-30 11:40:15"),
+            listOf("25.04.2025 10:24:59"),
             result.reopen.history,
             "Не отфильтрован reopen_history $dto",
+        )
+        assertEquals(
+            listOf("03.12.2026 16:31:35"),
+            result.rework.history,
+            "Не отфильтрован rework_history $dto",
+        )
+        assertEquals(
+            listOf("22.05.2025 11:16:32"),
+            result.reject.history,
+            "Не отфильтрован reject_history $dto",
         )
     }
 

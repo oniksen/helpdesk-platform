@@ -70,11 +70,7 @@ internal class TaskDetailsMapperTest {
         )
         assertEquals(1, result.history.size, "Неверная история для деталей $dto")
         assertEquals(39, result.history.single().userId, "Неверный пользователь в истории $dto")
-        assertEquals(
-            listOf("2026-11-30 11:40:15"),
-            result.history.single().assigned,
-            "Неверные метки назначения в истории $dto",
-        )
+        assertEquals(listOf("2026-11-30 11:40:15"), result.history.single().assigned, "Неверные метки назначения $dto")
         assertEquals(
             listOf("2026-11-30 11:40:15"),
             result.history.single().inProgress,

@@ -15,8 +15,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepository
+import dev.mokkery.MockMode.autoUnit
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -89,7 +89,7 @@ internal class TasksPaginationUiTest : KoinTest {
             modules(
                 module {
                     single<TasksRepository> { mockRepository }
-                    single<AppNavigator> { NoopAppNavigator }
+                    single<AppNavigator> { mock(autoUnit) }
                     single { TasksSelectionStore() }
                     factory {
                         TasksPageViewModel(
@@ -209,12 +209,6 @@ internal class TasksPaginationUiTest : KoinTest {
         statuses = Statuses(emptyList(), emptyList(), emptyList()),
         title = title(id),
     )
-
-    private object NoopAppNavigator : AppNavigator {
-        override fun navigate(route: NavKey) = Unit
-        override fun popBackStack() = Unit
-        override fun navigateAndClearBackStack(route: NavKey) = Unit
-    }
 
     private companion object {
         const val PAGE_SIZE = TasksRepository.DEFAULT_PAGE_SIZE

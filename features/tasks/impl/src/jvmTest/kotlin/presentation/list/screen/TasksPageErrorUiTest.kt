@@ -17,8 +17,13 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepository
+import dev.mokkery.MockMode.autoUnit
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
 import domain.intent.list.TasksPageIntent
 import domain.model.Filters
 import domain.model.Pagination
@@ -56,20 +61,20 @@ import kotlin.test.Test
 internal class TasksPageErrorUiTest : KoinTest {
 
     private lateinit var dispatcher: TestDispatcher
-    private lateinit var repository: ScenarioTasksRepository
+    private lateinit var repository: TasksRepositoryStub
     private lateinit var viewModel: TasksPageViewModel
 
     @BeforeTest
     fun setUp() {
         dispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(dispatcher)
-        repository = ScenarioTasksRepository()
+        repository = tasksRepository()
 
         startKoin {
             modules(
                 module {
-                    single<TasksRepository> { repository }
-                    single<AppNavigator> { NoopAppNavigator }
+                    single<TasksRepository> { repository.mock }
+                    single<AppNavigator> { mock(autoUnit) }
                     single { TasksSelectionStore() }
                     factory {
                         TasksPageViewModel(
@@ -163,28 +168,25 @@ internal class TasksPageErrorUiTest : KoinTest {
         onNodeWithTag(LIST_LOAD_ERROR_TEST_TAG).assertDoesNotExist()
     }
 
-    private class ScenarioTasksRepository : TasksRepository {
-        var firstPage: NetworkResult<TasksPage> = NetworkResult.Success(tasksPage(1))
-        var nextPage: NetworkResult<TasksPage> = NetworkResult.Success(tasksPage(2))
+    private class TasksRepositoryStub(
+        val mock: TasksRepository,
+        var firstPage: NetworkResult<TasksPage>,
+        var nextPage: NetworkResult<TasksPage>,
+    )
 
-        override suspend fun loadPage(
-            page: Int,
-            pageSize: Int,
-            filters: Filters,
-            sort: Sort,
-        ): NetworkResult<TasksPage> = if (page == 1) firstPage else nextPage
-
-        override suspend fun loadTaskDetails(taskId: Int): NetworkResult<TaskDetails> =
-            error("Не используется в тестах")
-
-        override suspend fun loadTasksMeta(): NetworkResult<TasksMeta> =
-            NetworkResult.Success(TasksMeta.EMPTY)
-    }
-
-    private object NoopAppNavigator : AppNavigator {
-        override fun navigate(route: NavKey) = Unit
-        override fun popBackStack() = Unit
-        override fun navigateAndClearBackStack(route: NavKey) = Unit
+    private fun tasksRepository(): TasksRepositoryStub {
+        val stub = TasksRepositoryStub(
+            mock = mock(),
+            firstPage = NetworkResult.Success(tasksPage(1)),
+            nextPage = NetworkResult.Success(tasksPage(2)),
+        )
+        stub.mock.apply {
+            everySuspend { loadPage(any(), any(), any(), any()) } calls { (page: Int) ->
+                if (page == 1) stub.firstPage else stub.nextPage
+            }
+            everySuspend { loadTasksMeta() } returns NetworkResult.Success(TasksMeta.EMPTY)
+        }
+        return stub
     }
 
     private companion object {

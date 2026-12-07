@@ -41,8 +41,6 @@ import org.koin.test.KoinTest
 import org.koin.test.get
 import presentation.TasksSelectionStore
 import presentation.error.TasksErrorMessageMapper
-import presentation.list.screen.compact.TASKS_LIST_TEST_TAG
-import presentation.list.screen.compact.TASKS_LOADING_TEST_TAG
 import presentation.shared.errors.LIST_LOAD_ERROR_TEST_TAG
 import presentation.list.viewmodel.TasksPageViewModel
 import kotlin.test.AfterTest

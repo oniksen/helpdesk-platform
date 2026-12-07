@@ -1,4 +1,4 @@
-package presentation.screen.shared
+package presentation.shared
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -26,9 +27,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import domain.model.TaskModel
 import kotlinx.coroutines.flow.distinctUntilChanged
-import presentation.screen.compact.TASKS_LIST_TEST_TAG
-import presentation.screen.compact.TASKS_LOADING_TEST_TAG
-import presentation.screen.shared.card.TaskItemCard
+import presentation.list.actions.TasksPageActions
+import presentation.list.screen.TASKS_LIST_TEST_TAG
+import presentation.list.screen.TASKS_LOADING_TEST_TAG
+import presentation.shared.card.TaskItemCard
 import utils.ListPosition
 
 /** Тег внешней обёртки сетки задач для Compose UI-тестов. */
@@ -38,6 +40,8 @@ internal const val TASKS_GRID_TEST_TAG = "tasks_grid"
 internal fun TasksGrid(
     list: List<TaskModel>,
     hasNextPage: Boolean,
+    selectedTaskId: Int?,
+    actions: TasksPageActions,
     onLastVisibleIndexChange: (Int) -> Unit,
     columns: GridCells,
     modifier: Modifier = Modifier,
@@ -69,36 +73,42 @@ internal fun TasksGrid(
                     data = taskModel,
                     listPosition = ListPosition.Middle,
                     shape = RoundedCornerShape(24.dp),
+                    selected = taskModel.id == selectedTaskId?.toLong(),
+                    onClick = { actions.openDetailsPage(taskModel.id.toInt()) },
                 )
             }
-            if (!hasNextPage) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        text = "Конец списка",
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            } else {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularWavyProgressIndicator(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .testTag(TASKS_LOADING_TEST_TAG),
-                        )
-                    }
-                }
+            tasksGridFooter(hasNextPage = hasNextPage)
+        }
+    }
+}
+
+private fun LazyGridScope.tasksGridFooter(hasNextPage: Boolean) {
+    if (!hasNextPage) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                text = "Конец списка",
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.outline,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    } else {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularWavyProgressIndicator(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .testTag(TASKS_LOADING_TEST_TAG),
+                )
             }
         }
     }

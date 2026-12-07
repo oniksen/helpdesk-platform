@@ -1,4 +1,4 @@
-package presentation.screen.shared.card
+package presentation.shared.card
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable

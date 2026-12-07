@@ -1,13 +1,32 @@
 package presentation.list.screen.compact
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -24,17 +43,13 @@ import kotlinx.coroutines.launch
 import presentation.list.actions.TasksPageActions
 import presentation.list.effect.TasksPageEffect
 import presentation.list.screen.LocalTasksPageActions
-import presentation.shared.bars.AnimatedTabBar
-import presentation.shared.card.TaskItemCard
-import presentation.shared.errors.ListLoadErrorText
+import presentation.list.screen.TASKS_LIST_TEST_TAG
+import presentation.list.screen.TASKS_LOADING_TEST_TAG
 import presentation.list.state.TasksPageState
+import presentation.shared.card.TaskItemCard
+import presentation.shared.bars.AnimatedTabBar
+import presentation.shared.errors.ListLoadErrorText
 import utils.ListPosition
-
-/** Тег списка для Compose UI-тестов пагинации. */
-internal const val TASKS_LIST_TEST_TAG = "tasks_list"
-
-/** Тег индикатора загрузки следующей страницы для Compose UI-тестов. */
-internal const val TASKS_LOADING_TEST_TAG = "tasks_loading"
 
 @Composable
 internal fun TasksPageContentCompact(
@@ -42,7 +57,6 @@ internal fun TasksPageContentCompact(
     effect: SharedFlow<TasksPageEffect>,
 ) {
     val actions = LocalTasksPageActions.current
-
     val pagerState = rememberPagerState(pageCount = { Tabs.entries.size })
     val coroutineScope = rememberCoroutineScope()
     val snackbarState = remember { SnackbarHostState() }
@@ -50,74 +64,31 @@ internal fun TasksPageContentCompact(
     LaunchedEffect(effect) {
         effect.collect { effect ->
             when (effect) {
-                is TasksPageEffect.ShowSnackBar -> {
-                    snackbarState.showSnackbar(effect.message)
-                }
+                is TasksPageEffect.ShowSnackBar -> snackbarState.showSnackbar(effect.message)
             }
         }
     }
 
     Scaffold(
         topBar = { TasksTopBar() },
-        snackbarHost = {  SnackbarHost(snackbarState) },
+        snackbarHost = { SnackbarHost(snackbarState) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            // Кастомный контейнер для вкладок
-            AnimatedTabBar(
-                modifier = Modifier,
-                tabs = Tabs.entries,
-                pagerState = pagerState,
-                onTabSelected = { index ->
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(index)
-                    }
-                }
-            )
-
-            // Контент под вкладками, синхронизированный с Pager
-            HorizontalPager(
-                state = pagerState,
+            TasksTabBar(pagerState) { index ->
+                coroutineScope.launch { pagerState.animateScrollToPage(index) }
+            }
+            TasksPager(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-            ) { page ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    when(Tabs.entries[page]) {
-                        Tabs.Current -> {
-                            if (!state.listCriticalError.isNullOrEmpty()) {
-                                ListLoadErrorText(state.listCriticalError)
-                            } else {
-                                TasksList(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 16.dp),
-                                    list = state.currentList,
-                                    hasNextPage = state.hasNextPage,
-                                    selectedTaskId = state.selectedTaskId,
-                                    actions = actions,
-                                    onLastVisibleIndexChange = { index -> actions.changeLastVisibleIndex(index) }
-                                )
-                            }
-                        }
-                        else -> {
-                            Text(
-                                text = "В разработке",
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = TextUnit(24f, TextUnitType.Sp),
-                            )
-                        }
-                    }
-                }
-            }
+                state = state,
+                pagerState = pagerState,
+                actions = actions,
+            )
         }
     }
 }
@@ -125,11 +96,74 @@ internal fun TasksPageContentCompact(
 @Composable
 private fun TasksTopBar() {
     CenterAlignedTopAppBar(
-        title = {
-            Text(
-                text = "Задачи",
-            )
+        title = { Text(text = "Задачи") },
+    )
+}
+
+@Composable
+private fun TasksTabBar(
+    pagerState: PagerState,
+    onTabSelected: (Int) -> Unit,
+) {
+    AnimatedTabBar(
+        modifier = Modifier,
+        tabs = Tabs.entries,
+        pagerState = pagerState,
+        onTabSelected = onTabSelected,
+    )
+}
+
+@Composable
+private fun TasksPager(
+    modifier: Modifier = Modifier,
+    state: TasksPageState,
+    pagerState: PagerState,
+    actions: TasksPageActions,
+) {
+    HorizontalPager(
+        state = pagerState,
+        modifier = modifier,
+    ) { page ->
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (Tabs.entries[page]) {
+                Tabs.Current -> TasksCurrentTab(state = state, actions = actions)
+                else -> DevelopmentTab()
+            }
         }
+    }
+}
+
+@Composable
+private fun TasksCurrentTab(
+    state: TasksPageState,
+    actions: TasksPageActions,
+) {
+    if (!state.listCriticalError.isNullOrEmpty()) {
+        ListLoadErrorText(state.listCriticalError)
+    } else {
+        TasksList(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            list = state.currentList,
+            hasNextPage = state.hasNextPage,
+            selectedTaskId = state.selectedTaskId,
+            actions = actions,
+            onLastVisibleIndexChange = { index -> actions.changeLastVisibleIndex(index) },
+        )
+    }
+}
+
+@Composable
+private fun DevelopmentTab() {
+    Text(
+        text = "В разработке",
+        color = MaterialTheme.colorScheme.onBackground,
+        fontWeight = FontWeight.Bold,
+        fontSize = TextUnit(24f, TextUnitType.Sp),
     )
 }
 
@@ -147,9 +181,7 @@ private fun TasksList(
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .distinctUntilChanged()
-            .collect { index ->
-                index?.let { onLastVisibleIndexChange(it) }
-            }
+            .collect { index -> index?.let(onLastVisibleIndexChange) }
     }
 
     LazyColumn(
@@ -157,7 +189,7 @@ private fun TasksList(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         state = listState,
     ) {
-        itemsIndexed(items = list) { index, taskModel  ->
+        itemsIndexed(items = list) { index, taskModel ->
             TaskItemCard(
                 data = taskModel,
                 listPosition = when (index) {

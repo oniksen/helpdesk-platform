@@ -88,7 +88,7 @@ git commit -m "Добавить composable сетки задач" -m "- Общи
 ### Task 4: Экран medium
 
 **Files:**
-- Create: `features/tasks/impl/src/commonMain/kotlin/presentation/screen/medium/TasksPageContentMedium.kt`
+- Create: `../../features/tasks/impl/src/commonMain/kotlin/presentation/list/screen/medium`
 
 **Interfaces:**
 - Consumes: `TasksPageState`, `SharedFlow<TasksPageEffect>`, `LocalTasksPageActions`.
@@ -107,7 +107,7 @@ git commit -m "Добавить экран задач для medium-разреш
 ### Task 5: Экран expanded
 
 **Files:**
-- Create: `features/tasks/impl/src/commonMain/kotlin/presentation/screen/expanded/TasksPageContentExpanded.kt`
+- Create: `../../features/tasks/impl/src/commonMain/kotlin/presentation/list/screen/expanded`
 
 **Interfaces:**
 - Consumes: те же, что у medium.

@@ -14,10 +14,16 @@ import presentation.list.actions.TasksPageActions
 import presentation.list.effect.TasksPageEffect
 import androidx.window.core.layout.WindowSizeClass
 import presentation.list.screen.compact.TasksPageContentCompact
-import presentation.screen.expanded.TasksPageContentExpanded
-import presentation.screen.medium.TasksPageContentMedium
+import presentation.list.screen.expanded.TasksPageContentExpanded
+import presentation.list.screen.medium.TasksPageContentMedium
 import presentation.list.state.TasksPageState
 import presentation.list.viewmodel.TasksPageViewModel
+
+/** Тег списка для Compose UI-тестов пагинации. */
+internal const val TASKS_LIST_TEST_TAG = "tasks_list"
+
+/** Тег индикатора загрузки следующей страницы для Compose UI-тестов. */
+internal const val TASKS_LOADING_TEST_TAG = "tasks_loading"
 
 internal val LocalTasksPageActions = staticCompositionLocalOf<TasksPageActions> {
     error("No actions provided")

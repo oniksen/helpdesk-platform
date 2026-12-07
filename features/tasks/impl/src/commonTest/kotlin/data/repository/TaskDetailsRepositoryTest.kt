@@ -79,6 +79,23 @@ internal class TaskDetailsRepositoryTest {
     }
 
     @Test
+    fun `parses rework history objects`() = runTest {
+        val engine = MockEngine { respond(REWORK_OBJECTS_JSON, headers = JSON_HEADERS) }
+        val repository = TasksRepositoryImpl(FakeKtorClient(engine))
+
+        val result = repository.loadTaskDetails(6902)
+
+        check(result is NetworkResult.Success<*>) { "Ожидался успешный ответ с объектами rework: $result" }
+        val data = result.data as domain.model.TaskDetails
+        assertEquals(1, data.rework.count, "Неверный счётчик доработок: $result")
+        assertEquals(
+            listOf("03.12.2026 16:31:35"),
+            data.rework.history,
+            "Метка доработки должна попадать в историю: $result",
+        )
+    }
+
+    @Test
     fun `returns server error for unknown task`() = runTest {
         val engine = MockEngine {
             respond("""{"message":"unknown_task"}""", HttpStatusCode.BadRequest, JSON_HEADERS)
@@ -183,6 +200,43 @@ internal class TaskDetailsRepositoryTest {
               ],
               "reopen": { "reopen_count": null, "reopen_history": [] },
               "rework": { "rework_count": null, "rework_history": [] },
+              "reject": { "reject_count": null, "reject_history": [] }
+            }
+        """.trimIndent()
+
+        val REWORK_OBJECTS_JSON = """
+            {
+              "id": 6902,
+              "title": "ООО \"Холдинг Ленполиграфмаш\"",
+              "description": "Установить сушилки для рук",
+              "date_create": "25.11.2026 13:25:17",
+              "date_close": null,
+              "service_id": 18,
+              "initiator": "Елагина Алина",
+              "contacts": ["234-85-95"],
+              "building": 215,
+              "floor": null,
+              "room": null,
+              "status": "REWORKED",
+              "commercial": false,
+              "category": "PLANNED",
+              "statuses": {
+                "assigned_users": [],
+                "in_progress_users": [],
+                "completed_users": []
+              },
+              "history": [],
+              "reopen": { "reopen_count": null, "reopen_history": [] },
+              "rework": {
+                "rework_count": 1,
+                "rework_history": [
+                  {
+                    "rework_id": 1,
+                    "reason": "Заявка переведена в статус \"Плановая\"",
+                    "rework_date_time": "03.12.2026 16:31:35"
+                  }
+                ]
+              },
               "reject": { "reject_count": null, "reject_history": [] }
             }
         """.trimIndent()

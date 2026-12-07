@@ -7,6 +7,7 @@ import data.dto.TaskHistoryItemDto
 import data.dto.TaskRejectDto
 import data.dto.TaskReopenDto
 import data.dto.TaskReworkDto
+import data.dto.TaskReworkHistoryItemDto
 import domain.model.Statuses
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -125,6 +126,10 @@ internal class TaskDetailsMapperTest {
                 ),
             ),
             reopenDto = TaskReopenDto(countDto = 1, historyDto = listOf("2026-11-30 11:40:15", null)),
+            reworkDto = TaskReworkDto(
+                countDto = 1,
+                historyDto = listOf(null, TaskReworkHistoryItemDto(dateTimeDto = "03.12.2026 16:31:35")),
+            ),
         )
 
         val result = dto.toDomain()
@@ -146,6 +151,11 @@ internal class TaskDetailsMapperTest {
             listOf("2026-11-30 11:40:15"),
             result.reopen.history,
             "Не отфильтрован reopen_history $dto",
+        )
+        assertEquals(
+            listOf("03.12.2026 16:31:35"),
+            result.rework.history,
+            "Не отфильтрован rework_history $dto",
         )
     }
 

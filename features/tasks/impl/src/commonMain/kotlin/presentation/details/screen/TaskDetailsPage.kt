@@ -30,8 +30,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +48,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +68,7 @@ import helpdesk_platform.features.tasks.impl.generated.resources.task_details_un
 import helpdesk_platform.features.tasks.impl.generated.resources.task_details_work_progress
 import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_unknown
 import kotlinx.coroutines.flow.SharedFlow
+import org.jetbrains.compose.resources.stringResource
 import presentation.details.actions.TaskDetailsActions
 import presentation.details.component.ActionsFabMenu
 import presentation.details.component.AssigneeCard
@@ -78,7 +82,6 @@ import presentation.details.state.TaskDetailsState
 import presentation.details.viewmodel.TaskDetailsViewModel
 import presentation.shared.label.CategoryLabel
 import presentation.shared.label.StatusLabel
-import org.jetbrains.compose.resources.stringResource
 
 /** Цвет чипа категории, если сервер не передал цвет в метаданных. */
 private const val DEFAULT_CATEGORY_COLOR = "#9E9E9E"
@@ -124,12 +127,21 @@ internal fun TaskDetailsScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val retryLabel = stringResource(Res.string.task_details_retry)
     var actionsExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(effect) {
         effect.collect { currentEffect ->
             when (currentEffect) {
-                is TaskDetailsEffect.ShowSnackBar -> snackbarHostState.showSnackbar(currentEffect.message)
+                is TaskDetailsEffect.ShowSnackBar -> snackbarHostState.showSnackbar(message = currentEffect.message)
+                is TaskDetailsEffect.ShowSnackBarWithRetryAction -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = currentEffect.message,
+                        actionLabel = retryLabel,
+                        duration = SnackbarDuration.Indefinite,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) actions.onRetry()
+                }
                 // Навигацию выполняет ViewModel, экран только отображает состояние.
                 TaskDetailsEffect.NavigateBack -> Unit
             }
@@ -138,7 +150,12 @@ internal fun TaskDetailsScaffold(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.testTag(SNACKBAR_HOST_TEST_TAG),
+            )
+        },
         floatingActionButton = {
             ActionsFabMenu(
                 expanded = actionsExpanded,
@@ -150,6 +167,12 @@ internal fun TaskDetailsScaffold(
         content(innerPadding)
     }
 }
+
+/** Тег карточки деталей задачи для Compose UI-тестов. */
+internal const val TASK_DETAILS_HERO_CARD_TEST_TAG = "task_details_hero_card"
+
+/** Тег хоста snackbar, чтобы тесты находили именно snackbar с действием повтора. */
+internal const val SNACKBAR_HOST_TEST_TAG = "task_details_snackbar_host"
 
 /** Содержимое экрана без адаптивной раскладки: используется compact и expanded. */
 @Composable
@@ -170,7 +193,7 @@ internal fun TaskDetailsBody(
             TaskDetailsHeroCard(
                 details = state.details,
                 meta = state.meta,
-                modifier = modifier,
+                modifier = modifier.testTag(TASK_DETAILS_HERO_CARD_TEST_TAG),
             )
             InfoCard(
                 details = state.details,
@@ -427,6 +450,7 @@ internal fun TaskDetailsError(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
+        // Повтор доступен и после свайпа snackbar, чтобы экран ошибки не оставался тупиковым.
         TextButton(onClick = onRetry) {
             Text(text = stringResource(Res.string.task_details_retry))
         }

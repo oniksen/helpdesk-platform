@@ -41,17 +41,13 @@ internal class TaskDetailsViewModel(
     fun sendIntent(intent: TaskDetailsIntent) {
         when (intent) {
             TaskDetailsIntent.Load,
-            TaskDetailsIntent.Retry,
-            -> load()
-
+            TaskDetailsIntent.Retry, -> load()
             TaskDetailsIntent.Back -> {
                 navigator.popBackStack()
                 updateEffect { TaskDetailsEffect.NavigateBack }
             }
             TaskDetailsIntent.OpenDiscussion,
-            TaskDetailsIntent.ChangeInfo,
-            -> showInDevelopment()
-
+            TaskDetailsIntent.ChangeInfo, -> showInDevelopment()
             is TaskDetailsIntent.Action -> handleAction(intent.action)
         }
     }
@@ -64,7 +60,7 @@ internal class TaskDetailsViewModel(
                 is NetworkResult.Error -> {
                     val message = result.exception.toUserMessage()
                     updateState { copy(loading = false, details = null, error = message) }
-                    updateEffect { TaskDetailsEffect.ShowSnackBar(message) }
+                    updateEffect { TaskDetailsEffect.ShowSnackBarWithRetryAction(message) }
                 }
                 is NetworkResult.Success -> {
                     val details = result.data

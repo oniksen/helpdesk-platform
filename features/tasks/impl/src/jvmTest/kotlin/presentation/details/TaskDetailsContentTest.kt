@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import domain.model.CategoryMeta
@@ -27,10 +31,13 @@ import domain.model.TaskTimelineStep
 import domain.model.TaskTimelineStepState
 import domain.model.TasksMeta
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import presentation.details.actions.TaskDetailsActions
 import presentation.details.component.TASK_DETAILS_ACTIONS_FAB_TEST_TAG
 import presentation.details.effect.TaskDetailsEffect
+import presentation.details.screen.SNACKBAR_HOST_TEST_TAG
+import presentation.details.screen.TASK_DETAILS_HERO_CARD_TEST_TAG
 import presentation.details.screen.compact.TaskDetailsContentCompact
 import presentation.details.state.TaskDetailsState
 import kotlin.test.Test
@@ -112,6 +119,71 @@ internal class TaskDetailsContentTest {
         onNodeWithText("В разработке").assertIsDisplayed()
     }
 
+    @Test
+    fun `show error snackbar with retry action`() = runComposeUiTest {
+        val effect = MutableSharedFlow<TaskDetailsEffect>(extraBufferCapacity = 1)
+        setContent {
+            Screen(state = loadedState().copy(details = null), effect = effect)
+        }
+
+        waitForIdle()
+        effect.tryEmit(TaskDetailsEffect.ShowSnackBarWithRetryAction("Не удалось получить данные по задаче"))
+
+        waitUntilAtLeastOneExists(SnackbarRetryAction, timeoutMillis = 3_000L)
+        onNode(SnackbarRetryAction).assertIsDisplayed()
+    }
+
+    @Test
+    fun `valid details after retry`() = runComposeUiTest {
+        val effect = MutableSharedFlow<TaskDetailsEffect>(extraBufferCapacity = 1)
+        val message = "Не удалось загрузить данные по задаче"
+        val state = MutableStateFlow(
+            loadedState().copy(
+                error = message,
+                details = null,
+                loading = false,
+            )
+        )
+
+        var retryClicked = false
+
+        val actions = TaskDetailsActions(
+            onRetry = {
+                retryClicked = true
+                // Имитируем успешный ответ ViewModel после повторной загрузки.
+                state.value = loadedState()
+            }
+        )
+
+        setContent {
+            Screen(
+                state = state.collectAsState().value,
+                effect = effect,
+                actions = actions,
+            )
+        }
+
+        // Ожидание подписки на эффекты, чтобы emit не потерялся.
+        waitForIdle()
+        effect.tryEmit(TaskDetailsEffect.ShowSnackBarWithRetryAction(message))
+
+        waitUntilAtLeastOneExists(hasText(message), timeoutMillis = 3_000L)
+        waitUntilAtLeastOneExists(SnackbarRetryAction, timeoutMillis = 3_000L)
+
+        onAllNodesWithText(text = message).onFirst().assertIsDisplayed()
+        onNode(SnackbarRetryAction).assertIsDisplayed()
+        onNodeWithTag(TASK_DETAILS_HERO_CARD_TEST_TAG).assertDoesNotExist()
+
+        onNode(SnackbarRetryAction).performClick()
+        waitUntil(timeoutMillis = 3_000L) { retryClicked }
+        check(retryClicked) { "Нажатие на \"Повторить\" должно вызывать onRetry" }
+
+        waitUntilAtLeastOneExists(hasTestTag(TASK_DETAILS_HERO_CARD_TEST_TAG), timeoutMillis = 3_000L)
+        onNodeWithTag(TASK_DETAILS_HERO_CARD_TEST_TAG).assertIsDisplayed()
+
+        waitUntilDoesNotExist(hasText("Повторить"), timeoutMillis = 3_000L)
+    }
+
     @Composable
     private fun Screen(
         state: TaskDetailsState,
@@ -135,6 +207,9 @@ internal class TaskDetailsContentTest {
     )
 
     private companion object {
+        /** Snackbar с действием повтора: отличает его от кнопки повтора на экране ошибки. */
+        val SnackbarRetryAction = hasText("Повторить") and hasAnyAncestor(hasTestTag(SNACKBAR_HOST_TEST_TAG))
+
         const val DATE_CREATE = "15.01.2026"
         const val TASK_TITLE = "Течёт кран в душевой"
         const val TASK_DESCRIPTION = "Нужно заменить смеситель и проверить соединения"

@@ -57,9 +57,9 @@ internal class UsersRepositoryTest {
         val repo = UsersRepositoryImpl(FakeKtorClient(engine))
         val result = repo.loadUsersByService(18)
         assertTrue(result is NetworkResult.Error)
-        val ex = (result as NetworkResult.Error).exception
+        val ex = result.exception
         assertTrue(ex is AppException.Network.ServerError)
-        assertEquals(400, (ex as AppException.Network.ServerError).code)
+        assertEquals(400, ex.code)
     }
 
     @Test

@@ -43,8 +43,8 @@ internal class GateApp(
             try {
                 proceed()
             } catch (e: Throwable) {
-                console.error("[gate] Ошибка запуска: $e")
-                ui.showError(e.message ?: "Не удалось запустить приложение")
+                console.error(renderStartupErrorLog(e))
+                ui.showError(renderStartupErrorLog(e))
             }
         }
     }
@@ -110,10 +110,7 @@ internal class GateApp(
 
         val access = channelsDeferred.await()?.accessFor(email)
         val channel = ChannelSelection.select(access, storage.lastChannel)
-        console.log(
-            "[gate] Каналы пользователя: email=$email, allowed=${access?.allowed.orEmpty()}, " +
-                "selected=${access?.selected}, channel=$channel",
-        )
+        console.log(renderChannelSelectionLog(selected = access?.selected, channel = channel))
 
         val manifest = manifestDeferred.await()
             ?: return@coroutineScope lastUrlFallback("Сервер обновлений недоступен")
@@ -148,3 +145,11 @@ internal class GateApp(
         const val NOTICE_VISIBLE_MS = 3_000L
     }
 }
+
+/** Формирует безопасное сообщение о выборе канала без персональных данных. */
+internal fun renderChannelSelectionLog(selected: String?, channel: String): String =
+    "[gate] Каналы пользователя: selected=$selected, channel=$channel"
+
+/** Формирует безопасное сообщение об ошибке запуска без содержимого исключения. */
+internal fun renderStartupErrorLog(error: Throwable): String =
+    "[gate] Ошибка запуска: ${error::class.simpleName ?: "Throwable"}"

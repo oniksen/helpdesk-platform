@@ -32,6 +32,9 @@ kotlin {
         jsMain.dependencies {
             implementation(libs.wrappers.browser)
         }
+        jsTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
     }
 }
 

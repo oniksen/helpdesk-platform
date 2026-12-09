@@ -6,8 +6,7 @@ data class UserData(
     val lastName: String?,
     val patronymic: String?,
     val email: String,
-    val accessLevel: AccessLevel,
-    val role: UserRole,
+    val access: UserAccess,
     val buildings: List<Int>,
     val services: List<Int>,
 )

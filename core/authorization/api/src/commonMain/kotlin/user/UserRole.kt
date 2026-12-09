@@ -1,7 +1,7 @@
 package user
 
 enum class UserRole(val description: String) {
-    NONE(""),
+    EMPLOYEE("Работник"),
     MANAGER("Менеджер"),
     DISPATCHER("Диспетчер"),
 }

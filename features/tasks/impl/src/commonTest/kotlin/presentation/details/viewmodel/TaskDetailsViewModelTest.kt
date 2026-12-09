@@ -183,9 +183,31 @@ internal class TaskDetailsViewModelTest {
         assertEquals("Сервис временно недоступен", state.error, "Ошибка попадает в состояние")
         assertEquals(
             listOf("Сервис временно недоступен"),
-            effects.snackbarMessages(),
-            "Ошибка деталей показывается snackbar",
+            effects.filterIsInstance<TaskDetailsEffect.ShowSnackBarWithRetryAction>().map { it.message },
+            "Ошибка деталей показывается snackbar с действием повтора",
         )
+    }
+
+    @Test
+    fun `retries loading after error`(): TestResult = runTest {
+        val tasksRepository = mock<TasksRepository> {
+            everySuspend { loadTasksMeta() } returns NetworkResult.Success(TasksMeta.EMPTY)
+            everySuspend { loadTaskDetails(any()) } returns NetworkResult.Error(
+                AppException.Network.ServerError(500, "Ошибка сервера: 500"),
+            )
+        }
+        val viewModel = createViewModel(tasksRepository = tasksRepository)
+        runCurrent()
+        assertNull(viewModel.uiState.value.details, "Первая загрузка должна завершиться ошибкой")
+
+        everySuspend { tasksRepository.loadTaskDetails(any()) } returns NetworkResult.Success(details())
+        viewModel.sendIntent(TaskDetailsIntent.Retry)
+        runCurrent()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.loading, "Повторная загрузка должна завершиться")
+        assertNull(state.error, "После успешного повтора ошибка исчезает")
+        assertEquals(TASK_ID, state.details?.id, "Повтор должен перезапросить данные")
     }
 
     @Test

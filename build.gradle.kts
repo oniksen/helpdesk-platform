@@ -5,8 +5,8 @@ import java.io.File
 import java.security.MessageDigest
 import javax.xml.parsers.DocumentBuilderFactory
 
-val webVersion = WebVersion(1, 4, 0, AppVersion.Stage.Alpha, 0)
-val jvmVersion = JVMVersion(1, 4, 0, AppVersion.Stage.Alpha, 0)
+val webVersion = WebVersion(1, 5, 0, AppVersion.Stage.Alpha, 0)
+val jvmVersion = JVMVersion(1, 5, 0, AppVersion.Stage.Alpha, 0)
 
 // Техническая версия JVM-приложения для упаковки (nativeDistributions.packageVersion).
 extra["jvmSystemVersion"] = jvmVersion.createSystemVersion()

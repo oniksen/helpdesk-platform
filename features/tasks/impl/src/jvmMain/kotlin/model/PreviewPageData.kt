@@ -1,8 +1,8 @@
 package model
 
 import kotlinx.coroutines.flow.MutableSharedFlow
-import presentation.effect.TasksPageEffect
-import presentation.state.TasksPageState
+import presentation.list.effect.TasksPageEffect
+import presentation.list.state.TasksPageState
 
 internal data class PreviewPageData(
     var state: TasksPageState,

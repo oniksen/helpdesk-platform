@@ -15,7 +15,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.compose.runtime)
-            implementation(libs.bundles.composeAdaptive)
+            api(libs.bundles.composeAdaptive)
         }
     }
 }

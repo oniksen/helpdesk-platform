@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.kotlinx.kover)
+    alias(libs.plugins.mokkery)
 }
 
 kotlin {
@@ -31,6 +32,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.bundles.composeUiTest)
+            implementation(libs.kotlinx.coroutines.test)
         }
         jvmTest.dependencies {
             // Desktop-рантайм нужен для запуска Compose UI-тестов на JVM.

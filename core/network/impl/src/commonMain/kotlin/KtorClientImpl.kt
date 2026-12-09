@@ -12,6 +12,22 @@ import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 
+private val EMAIL_QUERY_REGEX = Regex("""(email=)[^&\s]+""", RegexOption.IGNORE_CASE)
+private val EMAIL_REGEX = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""")
+private const val REDACTED = "[redacted]"
+
+/** Удаляет адреса электронной почты из отладочных сообщений HTTP-клиента. */
+internal fun renderSafeLogMessage(message: String): String =
+    message
+        .replace(EMAIL_QUERY_REGEX) { match -> match.groupValues[1] + REDACTED }
+        .replace(EMAIL_REGEX, REDACTED)
+
+private object SanitizingLogger : Logger {
+    override fun log(message: String) {
+        Logger.SIMPLE.log(renderSafeLogMessage(message))
+    }
+}
+
 internal class KtorClientImpl(
     private val tokenProvider: Lazy<TokenProvider>,
     private val engine: HttpClientEngineFactory<HttpClientEngineConfig>,
@@ -44,7 +60,7 @@ internal class KtorClientImpl(
             }
 
             install(Logging) {
-                logger = Logger.SIMPLE
+                logger = SanitizingLogger
                 level = if (BuildKonfig.NETWORK_DEBUG_LOGGING) LogLevel.ALL else LogLevel.NONE
                 filter { request -> request.method == HttpMethod.Post }
             }

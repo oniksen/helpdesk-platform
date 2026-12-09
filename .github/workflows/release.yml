@@ -101,21 +101,25 @@ jobs:
           tag_exists "$WEB_TAG" || web_new=1
           tag_exists "$JVM_TAG" || jvm_new=1
 
-          # Краткий список изменений: по строке на коммит с предыдущего тэга компонента.
-          commit_bullets() {
-            sed -e 's/[[:space:]]*$//' -e 's/\.$//' -e 's/$/./' | awk '!seen[$0]++'
-          }
-
-          change_list() {
+          # Краткая выжимка: только трейлеры Release-Note из коммитов с предыдущего тэга компонента.
+          # Заголовки коммитов в тэг не попадают, дубли удаляются, порядок хронологический.
+          release_notes() {
             local prefix="$1"
-            local previous
+            local previous range
             previous=$(git tag --list "${prefix}-v*" --sort=-creatordate | head -n 1 || true)
             if [ -n "$previous" ]; then
-              git log --no-merges --pretty=format:'- %s' "$previous..HEAD" | commit_bullets
+              range="$previous..HEAD"
             else
-              git log --no-merges -n 20 --pretty=format:'- %s' HEAD | commit_bullets
-              printf '%s\n' '- ...и предыдущие коммиты.'
+              range="HEAD"
             fi
+
+            git log --reverse --no-merges \
+              --pretty=format:'%(trailers:key=Release-Note,valueonly,separator=%x1E)' "$range" \
+              | tr '\036' '\n' \
+              | sed -e '/^[[:space:]]*$/d' \
+                -e 's/^[[:space:]]*//' -e 's/^-[[:space:]]*//' -e 's/[[:space:]]*$//' \
+                -e 's/\.$//' -e 's/^/- /' -e 's/$/./' \
+              | awk '!seen[$0]++'
           }
 
           joint_line() {
@@ -126,13 +130,18 @@ jobs:
           }
 
           # Для alpha/beta релиза нет, поэтому всё описание поставки живёт в тэге.
+          # Имя тэга уже содержит версию, поэтому в сообщении её не повторяем.
           full_message() {
             local component="$1" ui="$2" technical="$3" stage="$4" channel="$5" prefix="$6" other_tag="$7" other_new="$8"
-            printf '%s %s\n\n' "$prefix" "$ui"
-            printf 'Компонент: %s\n' "$component"
-            printf 'Версия: %s · техническая %s\n' "$ui" "$technical"
-            printf 'Стадия: %s · канал: %s\n\n' "$stage" "$channel"
-            change_list "$prefix"
+            local notes
+            notes=$(release_notes "$prefix")
+            if [ -n "$notes" ]; then
+              printf 'Что нового:\n%s\n\n' "$notes"
+            else
+              echo "::warning::Для $prefix $ui не найдено трейлеров Release-Note — тэг будет без списка изменений" >&2
+            fi
+            printf 'Компонент: %s · техническая %s\n' "$component" "$technical"
+            printf 'Стадия: %s · канал: %s\n' "$stage" "$channel"
             joint_line "$other_tag" "$other_new"
           }
 
@@ -153,13 +162,13 @@ jobs:
           if is_alpha_beta "$WEB_STAGE"; then
             web_message=$(full_message "web (webApp + webShell)" "$WEB_UI" "$WEB_TECH" "$WEB_STAGE" "$WEB_CHANNEL" web "$JVM_TAG" "$jvm_new")
           else
-            web_message="web $WEB_UI, техническая $WEB_TECH, канал $WEB_CHANNEL"
+            web_message="web · техническая $WEB_TECH · канал $WEB_CHANNEL"
           fi
 
           if is_alpha_beta "$JVM_STAGE"; then
             jvm_message=$(full_message "jvm" "$JVM_UI" "$JVM_TECH" "$JVM_STAGE" "$JVM_CHANNEL" jvm "$WEB_TAG" "$web_new")
           else
-            jvm_message="jvm $JVM_UI, техническая $JVM_TECH, канал $JVM_CHANNEL"
+            jvm_message="jvm · техническая $JVM_TECH · канал $JVM_CHANNEL"
           fi
 
           create_tag "$WEB_TAG" "$web_message"

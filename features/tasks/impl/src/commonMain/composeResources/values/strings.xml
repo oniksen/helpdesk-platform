@@ -9,4 +9,34 @@
     <string name="tasks_error_invalid_data">Не удалось обработать ответ сервера</string>
     <string name="tasks_error_critical_list">Не удалось загрузить список задач</string>
     <string name="tasks_error_unknown">Не удалось загрузить задачи</string>
+    <string name="task_details_back">Назад</string>
+    <string name="task_details_number">Заявка № %1$d</string>
+    <string name="task_details_discussion">Обсуждение</string>
+    <string name="task_details_complete">Завершить</string>
+    <string name="task_details_info">Информация</string>
+    <string name="task_details_edit">Изменить</string>
+    <string name="task_details_work_progress">Ход работы</string>
+    <string name="task_details_assignee">Исполнитель</string>
+    <string name="task_details_status_unknown">Статус не известен</string>
+    <string name="task_details_updated_now">Обновлено сейчас</string>
+    <string name="task_details_updated_recently">Обновлено недавно</string>
+    <plurals name="task_details_updated_days_ago">
+        <item quantity="one">Обновлено %1$d день назад</item>
+        <item quantity="few">Обновлено %1$d дня назад</item>
+        <item quantity="many">Обновлено %1$d дней назад</item>
+        <item quantity="other">Обновлено %1$d дней назад</item>
+    </plurals>
+    <string name="task_details_action_in_development">В разработке</string>
+    <string name="task_details_action_commercialization">Коммерциализация</string>
+    <string name="task_details_action_cancel">Отмена задачи</string>
+    <string name="task_details_action_escalation">Эскалация</string>
+    <string name="task_details_action_rework">На доработку</string>
+    <string name="task_details_action_assign_employee">Назначить сотрудника</string>
+    <string name="task_details_building">Корпус</string>
+    <string name="task_details_floor">Этаж</string>
+    <string name="task_details_room">Кабинет</string>
+    <string name="task_details_category">Категория</string>
+    <string name="task_details_unknown_value">Не указано</string>
+    <string name="task_details_retry">Повторить</string>
+    <string name="task_details_actions">Действия</string>
 </resources>

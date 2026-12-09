@@ -29,9 +29,13 @@ internal suspend fun ensureServiceWorker(): Boolean {
             window.navigator.serviceWorker.ready.await()
         } != null
     } catch (e: Throwable) {
-        console.warn("[gate] Не удалось зарегистрировать Service Worker: $e")
+        console.warn(renderServiceWorkerErrorLog(e))
         false
     }
 }
+
+/** Формирует безопасное сообщение об ошибке Service Worker без содержимого исключения. */
+internal fun renderServiceWorkerErrorLog(error: Throwable): String =
+    "[gate] Не удалось зарегистрировать Service Worker: ${error::class.simpleName ?: "Throwable"}"
 
 private const val SW_READY_TIMEOUT_MS = 3_000L

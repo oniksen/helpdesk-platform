@@ -16,6 +16,9 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.core.network.api)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
 
         jvmMain.dependencies {
             implementation(libs.okio)

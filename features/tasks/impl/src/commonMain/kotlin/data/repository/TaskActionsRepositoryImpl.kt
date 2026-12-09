@@ -16,6 +16,7 @@ import data.dto.actions.UpdateEmployeeStatusesBodyDto
 import domain.model.TaskActionRequest
 import domain.model.TaskStatus
 import io.ktor.client.call.body
+import io.ktor.client.plugins.retry
 import io.ktor.client.request.patch
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -101,6 +102,8 @@ internal class TaskActionsRepositoryImpl(
         body: T,
     ) {
         val response = httpClient.patch {
+            // Мутирующее действие нельзя повторять: сервер мог уже его применить.
+            retry { noRetry() }
             url {
                 protocol = URLProtocol.HTTPS
                 host = KtorClient.DEFAULT_BASE_URL

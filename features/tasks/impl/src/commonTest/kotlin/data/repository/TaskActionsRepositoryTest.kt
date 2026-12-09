@@ -8,6 +8,7 @@ import domain.model.TaskActionRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -22,9 +23,19 @@ import kotlin.test.assertEquals
 
 internal class TaskActionsRepositoryTest {
 
-    private class FakeKtorClient(engine: MockEngine) : KtorClient {
+    private class FakeKtorClient(
+        engine: MockEngine,
+        withRetry: Boolean = false,
+    ) : KtorClient {
         val client = HttpClient(engine) {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            if (withRetry) {
+                install(HttpRequestRetry) {
+                    retryOnServerErrors(maxRetries = 5)
+                    retryOnException(maxRetries = 5, retryOnTimeout = true)
+                    exponentialDelay()
+                }
+            }
         }
 
         override fun baseInstance(): HttpClient = client
@@ -75,6 +86,20 @@ internal class TaskActionsRepositoryTest {
             "Неверный тип ошибки для unknown_task: $exception"
         }
         assertEquals("unknown_task", exception.code, "Неверный код ошибки: $exception")
+    }
+
+    @Test
+    fun `does not retry action request on server error`() = runTest {
+        var calls = 0
+        val engine = MockEngine {
+            calls++
+            respond("", HttpStatusCode.InternalServerError, JSON_HEADERS)
+        }
+        val repository = TaskActionsRepositoryImpl(FakeKtorClient(engine, withRetry = true))
+
+        repository.execute(TASK_ID, INITIATOR_ID, TaskActionRequest.SubmitForCheck)
+
+        assertEquals(1, calls, "Мутирующий запрос не должен повторяться после ошибки сервера")
     }
 
     @Test

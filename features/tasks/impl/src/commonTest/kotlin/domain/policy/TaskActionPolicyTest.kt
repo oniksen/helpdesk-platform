@@ -92,6 +92,7 @@ internal class TaskActionPolicyTest {
         const val SERVICE_ID = 18
 
         val MANAGER = UserAccess(UserRole.MANAGER, AccessLevel.EMPLOYEE)
+        val DISPATCHER = UserAccess(UserRole.DISPATCHER, AccessLevel.EMPLOYEE)
         val DEPARTMENT_HEAD = UserAccess(UserRole.EMPLOYEE, AccessLevel.DEPARTMENT_HEAD)
         val COMPANY_DIRECTOR = UserAccess(UserRole.EMPLOYEE, AccessLevel.COMPANY_DIRECTOR)
         val HOLDING_DIRECTOR = UserAccess(UserRole.EMPLOYEE, AccessLevel.HOLDING_DIRECTOR)
@@ -100,6 +101,18 @@ internal class TaskActionPolicyTest {
             Case(UserAccess(UserRole.EMPLOYEE, AccessLevel.EMPLOYEE), "ACCEPTED", emptyList()),
             Case(
                 MANAGER,
+                "REQUIRE_CHECK",
+                listOf(
+                    TaskAction.Close,
+                    TaskAction.Reject,
+                    TaskAction.Rework,
+                    TaskAction.Escalate,
+                    TaskAction.Commercialize,
+                    TaskAction.AssignEmployees,
+                ),
+            ),
+            Case(
+                DISPATCHER,
                 "REQUIRE_CHECK",
                 listOf(
                     TaskAction.Close,

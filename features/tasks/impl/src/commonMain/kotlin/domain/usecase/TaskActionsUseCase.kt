@@ -1,9 +1,19 @@
 package domain.usecase
 
-import domain.model.TaskAction
-import domain.model.TaskActionResult
+import NetworkResult
+import data.repository.TaskActionsRepository
+import domain.model.TaskActionRequest
+import user.UserData
 
-/** Заглушка выполнения действия над задачей. */
-internal class TaskActionsUseCase {
-    suspend fun execute(action: TaskAction): TaskActionResult = TaskActionResult.Success
+/** Выполнение действия над задачей от имени авторизованного пользователя. */
+internal class TaskActionsUseCase(
+    private val repository: TaskActionsRepository,
+    private val currentUser: () -> UserData,
+) {
+    suspend fun execute(taskId: Int, request: TaskActionRequest): NetworkResult<Unit> =
+        repository.execute(
+            taskId = taskId,
+            initiatorId = currentUser().id,
+            request = request,
+        )
 }

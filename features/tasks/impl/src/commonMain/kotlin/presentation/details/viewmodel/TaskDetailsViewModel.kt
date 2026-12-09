@@ -8,11 +8,8 @@ import data.repository.TasksRepository
 import data.repository.UsersRepository
 import domain.intent.details.TaskDetailsIntent
 import domain.model.ServiceUser
-import domain.model.TaskAction
-import domain.model.TaskActionResult
 import domain.model.TaskDetails
 import domain.model.TasksMeta
-import domain.usecase.TaskActionsUseCase
 import domain.usecase.buildTaskTimeline
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +22,6 @@ internal class TaskDetailsViewModel(
     private val taskId: Int,
     private val tasksRepository: TasksRepository,
     private val usersRepository: UsersRepository,
-    private val actionsUseCase: TaskActionsUseCase,
     private val selectionStore: TasksSelectionStore,
     private val navigator: AppNavigator,
     errorTextMapper: ErrorTextMapper,
@@ -47,8 +43,9 @@ internal class TaskDetailsViewModel(
                 updateEffect { TaskDetailsEffect.NavigateBack }
             }
             TaskDetailsIntent.OpenDiscussion,
-            TaskDetailsIntent.ChangeInfo, -> showInDevelopment()
-            is TaskDetailsIntent.Action -> handleAction(intent.action)
+            TaskDetailsIntent.ChangeInfo,
+            is TaskDetailsIntent.Action,
+            -> showInDevelopment()
         }
     }
 
@@ -101,17 +98,6 @@ internal class TaskDetailsViewModel(
                 val message = result.exception.toUserMessage()
                 updateEffect { TaskDetailsEffect.ShowSnackBar(message) }
                 emptyList()
-            }
-        }
-    }
-
-    private fun handleAction(action: TaskAction) {
-        scope.launch(dispatcher) {
-            when (val result = actionsUseCase.execute(action)) {
-                is TaskActionResult.Success -> showInDevelopment()
-                is TaskActionResult.Error -> updateEffect {
-                    TaskDetailsEffect.ShowSnackBar(result.message)
-                }
             }
         }
     }

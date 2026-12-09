@@ -6,7 +6,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import data.repository.TasksRepositoryImpl
 import data.repository.UsersRepositoryImpl
-import domain.usecase.TaskActionsUseCase
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
@@ -57,7 +56,6 @@ class TasksModule : FeatureNavModule {
                 usersRepository = UsersRepositoryImpl(
                     client = koinInject()
                 ),
-                actionsUseCase = TaskActionsUseCase(),
                 selectionStore = selectionStore,
                 navigator = navigator,
                 errorTextMapper = TasksErrorMessageMapper(),

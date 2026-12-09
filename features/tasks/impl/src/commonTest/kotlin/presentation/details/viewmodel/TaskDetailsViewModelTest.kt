@@ -26,7 +26,6 @@ import domain.model.TaskDetails
 import domain.model.TaskHistoryItem
 import domain.model.TasksMeta
 import domain.model.TasksPage
-import domain.usecase.TaskActionsUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -296,7 +295,6 @@ internal class TaskDetailsViewModelTest {
             taskId = TASK_ID,
             tasksRepository = tasksRepository,
             usersRepository = usersRepository,
-            actionsUseCase = TaskActionsUseCase(),
             selectionStore = selectionStore,
             navigator = appNavigator(),
             errorTextMapper = errorTextMapper(),

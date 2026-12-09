@@ -10,6 +10,7 @@ import domain.intent.details.TaskDetailsIntent
 import domain.model.ServiceUser
 import domain.model.TaskDetails
 import domain.model.TasksMeta
+import domain.policy.TaskActionPolicy
 import domain.usecase.buildTaskTimeline
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -17,12 +18,14 @@ import kotlinx.coroutines.launch
 import presentation.TasksSelectionStore
 import presentation.details.effect.TaskDetailsEffect
 import presentation.details.state.TaskDetailsState
+import user.UserData
 
 internal class TaskDetailsViewModel(
     private val taskId: Int,
     private val tasksRepository: TasksRepository,
     private val usersRepository: UsersRepository,
     private val selectionStore: TasksSelectionStore,
+    private val currentUser: () -> UserData,
     private val navigator: AppNavigator,
     errorTextMapper: ErrorTextMapper,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -70,6 +73,7 @@ internal class TaskDetailsViewModel(
                             assignee = resolveAssignee(details, users),
                             serviceUsers = users,
                             timeline = buildTaskTimeline(details, meta),
+                            availableActions = TaskActionPolicy.availableActions(details, currentUser().access),
                             error = null,
                         )
                     }

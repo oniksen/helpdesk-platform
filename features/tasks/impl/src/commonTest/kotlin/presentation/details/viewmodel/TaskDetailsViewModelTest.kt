@@ -38,6 +38,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import presentation.TasksSelectionStore
 import presentation.details.effect.TaskDetailsEffect
+import user.AccessLevel
+import user.UserAccess
+import user.UserData
+import user.UserRole
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -283,11 +287,43 @@ internal class TaskDetailsViewModelTest {
         )
     }
 
+    @Test
+    fun `exposes available actions for manager`(): TestResult = runTest {
+        val viewModel = createViewModel(
+            tasksRepository = tasksRepository(
+                detailsResult = NetworkResult.Success(details(status = "REQUIRE_CHECK")),
+            ),
+            currentUser = { currentUserData(UserAccess(UserRole.MANAGER, AccessLevel.EMPLOYEE)) },
+        )
+        runCurrent()
+
+        val actions = viewModel.uiState.value.availableActions
+        assertTrue(TaskAction.Close in actions, "Менеджер видит закрытие задачи на проверке: $actions")
+        assertFalse(TaskAction.SubmitForCheck in actions, "Менеджер не отправляет задачу на проверку: $actions")
+    }
+
+    @Test
+    fun `exposes submit action for department head`(): TestResult = runTest {
+        val viewModel = createViewModel(
+            tasksRepository = tasksRepository(
+                detailsResult = NetworkResult.Success(details(status = "ACCEPTED")),
+            ),
+            currentUser = { currentUserData(UserAccess(UserRole.EMPLOYEE, AccessLevel.DEPARTMENT_HEAD)) },
+        )
+        runCurrent()
+
+        assertTrue(
+            TaskAction.SubmitForCheck in viewModel.uiState.value.availableActions,
+            "Руководитель отдела отправляет задачу на проверку: ${viewModel.uiState.value.availableActions}",
+        )
+    }
+
     private fun TestScope.createViewModel(
         tasksRepository: TasksRepository,
         usersRepository: UsersRepository = usersRepository(),
         effects: MutableList<TaskDetailsEffect> = mutableListOf(),
         selectionStore: TasksSelectionStore = TasksSelectionStore(),
+        currentUser: () -> UserData = { currentUserData() },
     ): TaskDetailsViewModel {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -296,6 +332,7 @@ internal class TaskDetailsViewModelTest {
             tasksRepository = tasksRepository,
             usersRepository = usersRepository,
             selectionStore = selectionStore,
+            currentUser = currentUser,
             navigator = appNavigator(),
             errorTextMapper = errorTextMapper(),
             dispatcher = dispatcher,
@@ -312,6 +349,7 @@ internal class TaskDetailsViewModelTest {
     private fun details(
         serviceId: Int = SERVICE_ID,
         inProgressUsers: List<Int> = emptyList(),
+        status: String? = "IN_PROGRESS",
     ): TaskDetails = TaskDetails(
         id = TASK_ID,
         title = "Течёт кран",
@@ -324,7 +362,7 @@ internal class TaskDetailsViewModelTest {
         building = null,
         floor = null,
         room = null,
-        status = "IN_PROGRESS",
+        status = status,
         commercial = false,
         category = "Сантехника",
         statuses = Statuses(
@@ -382,6 +420,19 @@ internal class TaskDetailsViewModelTest {
         const val SERVICE_ID = 18
         const val ASSIGNEE_ID = 11
         const val MISSING_USER_ID = 99
+
+        fun currentUserData(
+            access: UserAccess = UserAccess(UserRole.EMPLOYEE, AccessLevel.EMPLOYEE),
+        ): UserData = UserData(
+            id = 42,
+            name = "Иван",
+            lastName = null,
+            patronymic = null,
+            email = "user@example.com",
+            access = access,
+            buildings = emptyList(),
+            services = emptyList(),
+        )
 
         val ALL_ACTIONS = listOf(
             TaskAction.Close,

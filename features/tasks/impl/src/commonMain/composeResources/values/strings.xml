@@ -9,6 +9,7 @@
     <string name="tasks_error_invalid_data">Не удалось обработать ответ сервера</string>
     <string name="tasks_error_critical_list">Не удалось загрузить список задач</string>
     <string name="tasks_error_unknown">Не удалось загрузить задачи</string>
+    <string name="tasks_error_action_failed">Не удалось выполнить действие с задачей</string>
     <string name="task_details_back">Назад</string>
     <string name="task_details_number">Заявка № %1$d</string>
     <string name="task_details_discussion">Обсуждение</string>

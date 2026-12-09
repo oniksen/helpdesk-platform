@@ -1,6 +1,7 @@
 package navigation
 
 import AppNavigator
+import Authorization
 import FeatureNavModule
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -57,6 +58,7 @@ class TasksModule : FeatureNavModule {
                     client = koinInject()
                 ),
                 selectionStore = selectionStore,
+                currentUser = koinInject<Authorization>()::getUserData,
                 navigator = navigator,
                 errorTextMapper = TasksErrorMessageMapper(),
             )

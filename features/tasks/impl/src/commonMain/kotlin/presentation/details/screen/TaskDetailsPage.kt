@@ -303,7 +303,7 @@ internal fun TaskDetailsHeader(
             )
             CompleteButton(
                 enabled = details != null,
-                onClick = { actions.onAction(TaskAction.Complete) },
+                onClick = { actions.onAction(TaskAction.Close) },
             )
         }
         details?.let { TaskDetailsHeaderTitle(title = it.title) }

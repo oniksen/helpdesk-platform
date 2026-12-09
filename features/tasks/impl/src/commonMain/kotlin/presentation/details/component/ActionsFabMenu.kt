@@ -81,7 +81,7 @@ private val ACTIONS = listOf(
         label = Res.string.task_details_action_commercialization,
     ),
     ActionMenuItem(
-        action = TaskAction.Cancel,
+        action = TaskAction.Reject,
         icon = Icons.Default.Cancel,
         label = Res.string.task_details_action_cancel,
     ),
@@ -96,7 +96,7 @@ private val ACTIONS = listOf(
         label = Res.string.task_details_action_rework,
     ),
     ActionMenuItem(
-        action = TaskAction.AssignEmployee,
+        action = TaskAction.AssignEmployees,
         icon = Icons.Default.PersonAdd,
         label = Res.string.task_details_action_assign_employee,
     ),

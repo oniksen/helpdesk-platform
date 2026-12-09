@@ -219,7 +219,7 @@ internal class TaskDetailsViewModelTest {
         )
         runCurrent()
 
-        viewModel.sendIntent(TaskDetailsIntent.Action(TaskAction.Complete))
+        viewModel.sendIntent(TaskDetailsIntent.Action(TaskAction.Close))
         runCurrent()
 
         assertEquals(
@@ -386,12 +386,12 @@ internal class TaskDetailsViewModelTest {
         const val MISSING_USER_ID = 99
 
         val ALL_ACTIONS = listOf(
-            TaskAction.Complete,
-            TaskAction.Cancel,
+            TaskAction.Close,
+            TaskAction.Reject,
             TaskAction.Escalate,
             TaskAction.Rework,
             TaskAction.Commercialize,
-            TaskAction.AssignEmployee,
+            TaskAction.AssignEmployees,
         )
     }
 }

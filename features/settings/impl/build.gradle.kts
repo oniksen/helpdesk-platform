@@ -36,7 +36,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
         jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
             implementation(libs.junit)
+            implementation(libs.bundles.composeUiTest)
         }
     }
 }

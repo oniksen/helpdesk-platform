@@ -1,9 +1,12 @@
 package org.lpmti.helpdeskplatform
 
 import AppDefinition
+import CurrentChannelProvider
 import HomePageContainerModule
 import RootNavModule
 import FeatureNavModule
+import domain.AppUpdateService
+import domain.NoOpAppUpdateService
 import MaxAuthorization
 import QrCodeScanner
 import androidx.navigation3.runtime.NavKey
@@ -38,7 +41,19 @@ class WebAppDefinition : AppDefinition {
         single { HomePageContainerModule() } bind RootNavModule::class
     }
 
-    override val koinModules: List<Module> = listOf(featuresNavModule, rootNavModule, WebAuthModules.login, WebAuthModules.maxBridge)
+    private val updateModule = module {
+        single<AppUpdateService> {
+            NoOpAppUpdateService(initialChannel = get<CurrentChannelProvider>().provide())
+        }
+    }
+
+    override val koinModules: List<Module> = listOf(
+        featuresNavModule,
+        rootNavModule,
+        updateModule,
+        WebAuthModules.login,
+        WebAuthModules.maxBridge,
+    )
 
     override fun startRoute(koin: Koin): NavKey = TasksPageRoute
 }

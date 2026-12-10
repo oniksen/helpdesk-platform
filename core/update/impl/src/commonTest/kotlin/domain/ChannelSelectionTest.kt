@@ -8,20 +8,37 @@ class ChannelSelectionTest {
 
     @Test
     fun `selects channel by priority rules`() {
-        CASES.forEach { (name, access, lastChannel, expected) ->
+        CASES.forEach { (name, access, expected) ->
             assertEquals(
                 expected,
-                ChannelSelection.select(access, lastChannel),
+                ChannelSelection.select(access),
                 "Неверный канал для случая: $name",
             )
         }
     }
 
+    @Test
+    fun `falls back to default channel when nothing is allowed`() {
+        assertEquals(
+            ChannelSelection.DEFAULT_CHANNEL,
+            ChannelSelection.select(null),
+            "Без данных о доступе должен использоваться канал по умолчанию",
+        )
+    }
+
+    @Test
+    fun `uses prod as the client default channel`() {
+        assertEquals(
+            UpdateChannel.PROD,
+            ChannelSelection.DEFAULT_CHANNEL,
+            "Канал по умолчанию должен указывать на prod для всех таргетов",
+        )
+    }
+
     private data class Case(
         val name: String,
         val access: ChannelAccess?,
-        val lastChannel: String?,
-        val expected: String?,
+        val expected: String,
     )
 
     private companion object {
@@ -29,62 +46,42 @@ class ChannelSelectionTest {
             Case(
                 name = "выбранный канал входит в доступные",
                 access = ChannelAccess(allowed = listOf("dev.canary", "prod"), selected = "prod"),
-                lastChannel = null,
                 expected = "prod",
             ),
             Case(
                 name = "выбранный канал вне списка доступных — берём первый доступный",
                 access = ChannelAccess(allowed = listOf("dev.canary"), selected = "prod"),
-                lastChannel = "dev.rc",
                 expected = "dev.canary",
             ),
             Case(
                 name = "канал не выбран — берём первый доступный",
                 access = ChannelAccess(allowed = listOf("dev.rc", "dev.canary"), selected = null),
-                lastChannel = null,
                 expected = "dev.rc",
             ),
             Case(
                 name = "список доступных пуст — берём выбранный канал",
                 access = ChannelAccess(allowed = emptyList(), selected = "prod"),
-                lastChannel = null,
                 expected = "prod",
             ),
             Case(
                 name = "выбранный канал пустой — берём первый доступный",
                 access = ChannelAccess(allowed = listOf("dev.canary"), selected = "   "),
-                lastChannel = null,
                 expected = "dev.canary",
             ),
             Case(
                 name = "пустые строки в доступных игнорируются",
                 access = ChannelAccess(allowed = listOf("", "prod"), selected = null),
-                lastChannel = null,
                 expected = "prod",
             ),
             Case(
-                name = "файла каналов нет — берём последний известный канал",
+                name = "файла каналов нет — канал по умолчанию",
                 access = null,
-                lastChannel = "dev.canary",
-                expected = "dev.canary",
+                expected = ChannelSelection.DEFAULT_CHANNEL,
             ),
             Case(
-                name = "нет данных ни о канале, ни о прошлом запуске — канал по умолчанию",
-                access = null,
-                lastChannel = null,
-                expected = "dev.canary",
-            ),
-            Case(
-                name = "последний известный канал пустой — канал по умолчанию",
-                access = null,
-                lastChannel = "   ",
-                expected = "dev.canary",
-            ),
-            Case(
-                name = "записи о пользователе нет — последний известный канал важнее канала по умолчанию",
-                access = null,
-                lastChannel = "prod",
-                expected = "prod",
+                name = "записи о пользователе нет — канал по умолчанию",
+                access = ChannelAccess(allowed = emptyList(), selected = null),
+                expected = ChannelSelection.DEFAULT_CHANNEL,
             ),
         )
     }

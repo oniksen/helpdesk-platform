@@ -6,13 +6,17 @@ import AppVersionProvider
 import AuthResponse
 import AuthSession
 import AuthorizationScreenRoute
-import CurrentChannelProvider
 import ErrorTextMapper
 import androidx.navigation3.runtime.NavKey
 import auth.AuthData
+import domain.AppUpdatePhase
+import domain.AppUpdateService
+import domain.AppUpdateStatus
+import domain.UpdateCheckOutcome
 import domain.intent.SettingsIntent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -25,7 +29,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsScreenViewModelTest {
@@ -104,14 +110,61 @@ class SettingsScreenViewModelTest {
         )
     }
 
+    @Test
+    fun `exposes update status from the update service`() = runTest {
+        val status = AppUpdateStatus.InProgress(
+            phase = AppUpdatePhase.DOWNLOADING,
+            version = "1.5.0-Alpha.1",
+        )
+        val viewModel = createViewModel(status = status)
+
+        assertSame(status, viewModel.uiState.value.updateStatus, "Статус должен приходить из сервиса")
+    }
+
+    @Test
+    fun `exposes effective channel from the update service`() = runTest {
+        val viewModel = createViewModel(channel = "dev.canary")
+
+        assertEquals(
+            "dev.canary",
+            viewModel.uiState.value.currentChannel,
+            "Канал должен приходить из сервиса обновлений",
+        )
+    }
+
+    @Test
+    fun `keeps update card hidden by default`() = runTest {
+        val viewModel = createViewModel()
+
+        assertIs<AppUpdateStatus.Hidden>(
+            viewModel.uiState.value.updateStatus,
+            "По умолчанию карточка обновления скрыта",
+        )
+    }
+
+    @Test
+    fun `keeps stage progress in the exposed status`() = runTest {
+        val viewModel = createViewModel(
+            status = AppUpdateStatus.InProgress(
+                phase = AppUpdatePhase.INSTALLING,
+                progress = 64f,
+            ),
+        )
+
+        val status = assertIs<AppUpdateStatus.InProgress>(viewModel.uiState.value.updateStatus)
+        assertEquals(64f, status.progress, "Процент этапа должен сохраняться в состоянии")
+    }
+
     private fun createViewModel(
         channel: String? = null,
         mode: LoginMode = LoginMode.Credentials,
         navigator: AppNavigator = FakeNavigator(),
         session: AuthSession = FakeAuthSession(),
+        status: AppUpdateStatus = AppUpdateStatus.Hidden,
+        appUpdateService: AppUpdateService = FakeAppUpdateService(channel, status),
     ) = SettingsScreenViewModel(
         appVersionProvider = FakeAppVersionProvider(),
-        currentChannelProvider = FakeCurrentChannelProvider(channel),
+        appUpdateService = appUpdateService,
         navigator = navigator,
         loginStrategy = FakeLoginStrategy(mode),
         authSession = session,
@@ -132,8 +185,15 @@ class SettingsScreenViewModelTest {
         override fun provide(): AppVersion = AppVersion(0, 3, 0, AppVersion.Stage.Alpha, 4)
     }
 
-    private class FakeCurrentChannelProvider(private val channel: String?) : CurrentChannelProvider {
-        override fun provide(): String? = channel
+    private class FakeAppUpdateService(
+        channel: String?,
+        status: AppUpdateStatus,
+    ) : AppUpdateService {
+        override val state = MutableStateFlow<AppUpdateStatus>(status)
+        override val channel = MutableStateFlow(channel)
+
+        override suspend fun onAuthorized(email: String?): UpdateCheckOutcome =
+            UpdateCheckOutcome.Continue
     }
 
     private class FakeLoginStrategy(override val mode: LoginMode) : LoginStrategy {

@@ -12,6 +12,8 @@ import data.impl.ZipExtractorImpl
 import domain.AppRestarter
 import domain.AppUpdateManager
 import domain.AppUpdateManagerImpl
+import domain.AppUpdateService
+import domain.AppUpdateServiceJvm
 import domain.port.ChannelAccessStore
 import domain.port.UpdateDownloader
 import domain.port.ZipExtractor
@@ -59,6 +61,7 @@ class JvmAppDefinition : AppDefinition {
                 versionProvider = get(),
             )
         }
+        single<AppUpdateService> { AppUpdateServiceJvm(manager = get()) }
     }
 
     override val koinModules = listOf(featuresNavModule, rootNavModule, jvmUpdaterModule, JvmAuthModules.login)

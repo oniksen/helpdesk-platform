@@ -39,6 +39,38 @@ class GateAppLogTest {
     }
 
     @Test
+    fun `target resolved log contains channel and version without personal data`() {
+        val personalData = "person@example.invalid"
+        val output = renderTargetResolvedLog("dev.canary", "1.5.1000")
+
+        assertEquals(
+            "[gate] Сборка: channel=dev.canary, version=1.5.1000",
+            output,
+            "В лог должны попадать только канал и версия; output=$output",
+        )
+        assertFalse(output.contains(personalData), "Email не должен попадать в output; output=$output")
+        assertFalse(output.contains("email="), "Поле email не должно попадать в output; output=$output")
+        assertFalse(output.contains("allowed="), "Поле allowed не должно попадать в output; output=$output")
+        assertFalse(output.contains("users="), "Поле users не должно попадать в output; output=$output")
+    }
+
+    @Test
+    fun `no version log contains channel without personal data`() {
+        val personalData = "person@example.invalid"
+        val output = renderNoVersionLog("prod")
+
+        assertEquals(
+            "[gate] Нет доступной версии: channel=prod",
+            output,
+            "В лог должен попадать только канал; output=$output",
+        )
+        assertFalse(output.contains(personalData), "Email не должен попадать в output; output=$output")
+        assertFalse(output.contains("email="), "Поле email не должно попадать в output; output=$output")
+        assertFalse(output.contains("allowed="), "Поле allowed не должно попадать в output; output=$output")
+        assertFalse(output.contains("users="), "Поле users не должно попадать в output; output=$output")
+    }
+
+    @Test
     fun `startup error log contains only safe exception type`() {
         val personalData = "person@example.invalid"
         val output: String = renderStartupErrorLog(Throwable(personalData))

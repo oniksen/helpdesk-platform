@@ -18,6 +18,7 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.core.architecture)
             implementation(projects.core.authorization.api)
+            implementation(projects.core.update.api)
             implementation(projects.features.authorization.api)
             implementation(projects.features.tasks.api)
             implementation(projects.core.uiadaptive)

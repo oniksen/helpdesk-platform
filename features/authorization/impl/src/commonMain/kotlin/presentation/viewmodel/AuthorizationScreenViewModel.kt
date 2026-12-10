@@ -6,9 +6,12 @@ import Authorization
 import BaseViewModel
 import ErrorTextMapper
 import auth.AuthData
+import domain.AppUpdateService
+import domain.UpdateCheckOutcome
 import domain.intent.AuthorizationScreenIntent
 import helpdesk_platform.features.authorization.impl.generated.resources.Res
 import helpdesk_platform.features.authorization.impl.generated.resources.auth_error_invalid_credentials
+import helpdesk_platform.features.authorization.impl.generated.resources.auth_error_no_version
 import helpdesk_platform.features.authorization.impl.generated.resources.auth_error_restore_failed
 import helpdesk_platform.features.authorization.impl.generated.resources.auth_error_result
 import kotlinx.coroutines.CancellationException
@@ -27,6 +30,7 @@ internal class AuthorizationScreenViewModel(
     private val navigator: AppNavigator,
     private val authorizer: Authorization,
     private val loginStrategy: LoginStrategy,
+    private val appUpdateService: AppUpdateService,
     errorTextMapper: ErrorTextMapper,
 ) : BaseViewModel<AuthorizationState, AuthorizationScreenEffect>(
     AuthorizationState(
@@ -55,6 +59,8 @@ internal class AuthorizationScreenViewModel(
                         }.getOrDefault(false)
                         if (dataRestored) {
                             updateState { copy(inProgress = true, authResultMessage = "Сессия восстановлена") }
+                            val restoredEmail = runCatching { authorizer.getUserData().email }.getOrNull()
+                            if (!handleUpdateCheck(appUpdateService.onAuthorized(restoredEmail))) return@launch
                             delay(1_000.milliseconds)
                             openHomeScreen()
                         } else {
@@ -115,6 +121,7 @@ internal class AuthorizationScreenViewModel(
                     }
                 }
 
+                if (!handleUpdateCheck(appUpdateService.onAuthorized(email))) return@launch
                 delay(1_000.milliseconds)
                 openHomeScreen()
             } catch (e: CancellationException) {
@@ -123,6 +130,24 @@ internal class AuthorizationScreenViewModel(
                 showAuthorizationError(e)
             }
         }
+    }
+
+    /**
+     * @return true, если можно продолжать вход; false, если пользователя
+     * нужно оставить на экране авторизации.
+     */
+    private suspend fun handleUpdateCheck(outcome: UpdateCheckOutcome): Boolean {
+        if (outcome is UpdateCheckOutcome.NoVersionAvailable) {
+            authorizer.clearAuthState()
+            showAuthorizationError(
+                AppException.Unknown(
+                    cause = null,
+                    userMessageKey = Res.string.auth_error_no_version.key,
+                ),
+            )
+            return false
+        }
+        return true
     }
 
     private fun openHomeScreen() {

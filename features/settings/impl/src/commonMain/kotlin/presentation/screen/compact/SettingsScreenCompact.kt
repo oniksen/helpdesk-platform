@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import domain.AppUpdateStatus
 import helpdesk_platform.features.settings.impl.generated.resources.Res
 import helpdesk_platform.features.settings.impl.generated.resources.settings_page_title
 import helpdesk_platform.features.settings.impl.generated.resources.settings_undefined
@@ -22,6 +23,7 @@ import presentation.effect.SettingsEffect
 import presentation.screen.LocalSettingsActions
 import presentation.screen.compact.components.appbar.AppBar
 import presentation.screen.shared.buttons.LogoutButton
+import presentation.screen.shared.version.UpdateCard
 import presentation.screen.shared.version.VersionCard
 import presentation.state.SettingsUiState
 import presentation.utils.channelDisplayName
@@ -67,6 +69,12 @@ fun SettingsScreenCompact(
                 uiVersion = state.projectUiVersion ?: stringResource(resource = Res.string.settings_undefined),
                 channel = channelDisplayName(code = state.currentChannel),
             )
+            if (state.updateStatus !is AppUpdateStatus.Hidden) {
+                UpdateCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    status = state.updateStatus,
+                )
+            }
             if (state.exitButtonAvailable) {
                 LogoutButton(settingsActions.logout)
             }

@@ -69,7 +69,9 @@ URL: `https://helpdesk.lpmti.ru/helpdesk-app/v2/users-settings/channels.json`
 `selected`, у которого сейчас нет публикации. Это отдельная серверная настройка,
 не дефект кода. Если `channels.json` недоступен или записи для пользователя нет,
 выбор после перебора `allowed` завершается на клиентском `DEFAULT_CHANNEL` =
-`dev.canary`; последний известный канал больше не используется.
+`prod`; последний известный канал больше не используется. Поэтому тестировщиков
+alpha/beta нужно прописывать в `channels.json`: для них публикуется `dev.canary`,
+а `prod` до релиза не опубликован.
 
 ### 2.3. Web-гейт
 
@@ -79,7 +81,8 @@ URL: `https://helpdesk.lpmti.ru/helpdesk-app/v2/users-settings/channels.json`
 - Для `prod` таргет не опубликован. Сейчас `GateApp` выбирает канал
   `ChannelSelection.select(...)` → `prod`, получает `null` из `manifest.targetFor(prod)`
   и делает редирект на `storage.lastUrl`. По данному решению фолбэк убирается, и гейт
-  показывает ошибку «Нет доступной версии».
+  показывает ошибку «Нет доступной версии». Так как клиентский `DEFAULT_CHANNEL` —
+  `prod`, этот путь основной для пользователей без записи в `channels.json`.
 - Старая сборка `.../channels/dev/canary/web/1.4.1001/` сейчас отдаёт **404**.
   После устранения `lastUrl`-фолбэка такой ответ больше не приводит к редиректу на
   удалённую версию — пользователь сразу видит ошибку.
@@ -177,9 +180,9 @@ URL: `https://helpdesk.lpmti.ru/helpdesk-app/v2/users-settings/channels.json`
 | Когда проверять | После успешной авторизации: вход по паролю и восстановление сессии |
 | Что делать при наличии обновления | Скачать и установить автоматически, затем перезапуск |
 | Что показывать в настройках | Карточка: заголовок, версия, текст этапа, бесконечный `CircularProgressIndicator`, процент этапа (для будущего UI) |
-| Выбор канала | `selected` → все `allowed` по порядку → `DEFAULT_CHANNEL` для всех таргетов; последний известный канал не используется |
+| Выбор канала | `selected` → все `allowed` по порядку → `DEFAULT_CHANNEL` (клиентская константа, сейчас `prod`) для всех таргетов; последний известный канал не используется |
 | Нет доступной версии | web — ошибка на гейте; JVM — установка не запускается, разлогин и экран авторизации с «Нет доступной версии» |
-| Канал в настройках | Берётся из результата проверки (`channelAccessState.current.alias`), а не из константы `prod` |
+| Канал в настройках | Берётся из результата проверки (`channelAccessState.current.alias`), а не из клиентской константы |
 | Service Worker | Убрать `cacheFirst` для сборок, оставить SW для гейта |
 | Связь JVM-менеджера с общими экранами | Тонкий общий контракт `AppUpdateService` + JVM-адаптер |
 | Повторный запуск проверки | Один раз за процесс; повтор — при следующем запуске приложения |
@@ -416,8 +419,8 @@ class AppUpdateServiceJvm(
 Особенности:
 
 - `version` берётся из `AvailableUpdate.version.toString()` (например, `1.5.0-Alpha.1`).
-- Канал берётся из `manager.channelAccessState.value.current.alias` (например,
-  `dev.canary`), а не из константы `prod`.
+- Канал берётся из `manager.channelAccessState.value.current.alias` (серверная
+  настройка пользователя или `DEFAULT_CHANNEL`), а не подставляется в UI.
 - Коллектор `updateState` запускается **до** `manager.startUpdate()`, чтобы не потерять
   первые эмиссии. `Idle` пропускается, иначе `DOWNLOADING` на мгновение сменится на
   `CHECKING`.
@@ -431,18 +434,21 @@ class AppUpdateServiceJvm(
 включая JVM. Менеджер работает с типизированным `UpdateChannel`, поэтому использует
 ту же константу через `UpdateChannel.fromAlias(ChannelSelection.DEFAULT_CHANNEL)`:
 
+- `DEFAULT_CHANNEL` — единственный источник значения для всех таргетов; сейчас это
+  `prod`, то есть без серверных настроек проверяется стабильный канал;
 - `AppUpdateManagerImpl.snapshotFrom`: при отсутствии валидного `selected` и `allowed`
-  эффективный канал — `DEFAULT_CHANNEL` (`dev.canary`), а не `PROD`;
+  эффективный канал — `DEFAULT_CHANNEL`;
 - `AppUpdateManagerImpl.resolveSnapshot`: при ошибке `channels.json` или отсутствии
-  email эффективный канал тоже `DEFAULT_CHANNEL`, а не `PROD`;
-- `ChannelAccessSnapshot.current` по умолчанию — `DEFAULT_CHANNEL`;
+  email эффективный канал тоже `DEFAULT_CHANNEL`;
+- `ChannelAccessSnapshot.current` по умолчанию — тот же канал (`prod`);
 - KDoc `AppUpdateManager.checkUpdate` обновляется: «channels.json по email → selected /
   первый allowed → DEFAULT_CHANNEL; без email — DEFAULT_CHANNEL»;
 - `CurrentChannelProviderImpl.jvm` (`prod`) больше не является источником канала
   для JVM-настроек: канал приходит через `AppUpdateService.channel`.
 
-Это меняет часть существующих проверок в `AppUpdateManagerCheckTest`: ожидание `PROD`
-при ошибке каналов и без email заменяется на `dev.canary`.
+Ожидаемый канал по умолчанию в тестах берётся из `ChannelSelection.DEFAULT_CHANNEL`,
+поэтому смена значения не требует их правок; само значение зафиксировано отдельной
+проверкой в `ChannelSelectionTest`.
 
 ### 6.3. Точка запуска после авторизации
 
@@ -498,8 +504,8 @@ data class SettingsUiState(
   `scope.launch { appUpdateService.state.collect { status -> updateState { copy(updateStatus = status) } } }`
   и `scope.launch { appUpdateService.channel.collect { channel -> updateState { copy(currentChannel = channel) } } }`;
 - версию заполнять как сейчас; канал брать **только** из `appUpdateService.channel`,
-  чтобы в карточке отображался канал из серверных настроек пользователя (`dev.canary`),
-  а не захардкоженный `prod` из `CurrentChannelProviderImpl.jvm`.
+  чтобы в карточке отображался канал, полученный при проверке (серверные настройки
+  пользователя или `DEFAULT_CHANNEL`), а не подставленный в UI.
 - web-реализация сервиса передаёт в `channel` значение `CurrentChannelProvider.provide()`,
   поэтому поведение web-настроек сохраняется.
 
@@ -857,7 +863,7 @@ private val updateModule = module {
 - `Failed` показывает заголовок «Ошибка обновления», раскрывающийся блок с деталями
   и кнопку копирования, индикатор убран;
 - канал в `VersionCard` берётся из сервиса и показывает актуальное значение
-  (`dev.canary`), а не `prod`;
+  (`dev.canary` для пользователя с серверной настройкой), а не подставляется в UI;
 - версия отображается, если известна;
 - все тексты на русском, вынесены в ресурсы;
 - detekt не ругается на длину функций/строк.
@@ -940,8 +946,8 @@ private val updateModule = module {
    - манифест недоступен → карточка «Ошибка обновления» с раскрывающимся блоком,
      текст можно скопировать; в лог причина не пишется;
    - ошибка на этапе загрузки/распаковки → та же карточка с деталями ошибки;
-   - `channels.json` недоступен или email неизвестен → канал `dev.canary` и обновление
-     проверяется по нему, а не по `prod`;
+   - `channels.json` недоступен или email неизвестен → канал `DEFAULT_CHANNEL`
+     (`prod`) и обновление проверяется по нему;
    - `prod` не опубликован и пользователь на `prod` → приложение разлогинивает,
      остаётся экран авторизации с «Нет доступной версии».
 
@@ -951,7 +957,7 @@ private val updateModule = module {
 |---------|---------------------|
 | `selected = dev.canary`, canary опубликован | редирект на `.../1.5.1000/`, лог `Сборка: channel=dev.canary, version=1.5.1000` |
 | `selected = prod`, prod не опубликован | ошибка «Нет доступной версии», повтор по кнопке, лог `[gate] Нет доступной версии: channel=prod` |
-| `channels.json` недоступен | `ChannelSelection` возвращает `DEFAULT_CHANNEL = dev.canary`; при наличии публикации — редирект на canary |
+| `channels.json` недоступен | `ChannelSelection` возвращает `DEFAULT_CHANNEL = prod`; при наличии публикации — редирект на prod, иначе ошибка «Нет доступной версии» |
 | `selected`/`allowed` не опубликованы, но canary опубликован | ошибка «Нет доступной версии»: канал выбирается строго по настройкам, canary не подставляется |
 
 Дополнительно проверить в DevTools:

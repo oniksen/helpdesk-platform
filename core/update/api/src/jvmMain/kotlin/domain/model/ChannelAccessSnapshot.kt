@@ -12,8 +12,8 @@ package domain.model
 data class ChannelAccessSnapshot(
     val allowed: List<UpdateChannel> = emptyList(),
     val selected: UpdateChannel? = null,
-    /** По умолчанию используется канал разработки: prod может быть не опубликован. */
-    val current: UpdateChannel = UpdateChannel.DEV_CANARY,
+    /** По умолчанию совпадает с каналом по умолчанию из клиентского кода (`ChannelSelection.DEFAULT_CHANNEL`). */
+    val current: UpdateChannel = UpdateChannel.PROD,
     val source: ChannelAccessSource = ChannelAccessSource.FALLBACK,
 )
 

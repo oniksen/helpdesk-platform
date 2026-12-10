@@ -36,6 +36,10 @@ import kotlin.test.assertTrue
  */
 class AppUpdateManagerCheckTest {
 
+    /** Эффективный канал, который берётся, когда настройки доступа не определены. */
+    private val defaultChannel: TypedChannel
+        get() = requireNotNull(TypedChannel.fromAlias(ChannelSelection.DEFAULT_CHANNEL))
+
     @Test
     fun `falls back to default channel when channels file is unavailable`() = runBlocking {
         val manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002")
@@ -49,7 +53,7 @@ class AppUpdateManagerCheckTest {
 
         val state = assertIs<CheckUpdateState.Available>(manager.checkUpdateState.value)
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             state.update.channel,
             "При ошибке каналов должен использоваться канал по умолчанию",
         )
@@ -59,9 +63,9 @@ class AppUpdateManagerCheckTest {
             "Источник каналов должен быть помечен как fallback",
         )
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             manager.channelAccessState.value.current,
-            "Эффективный канал должен быть dev.canary",
+            "Эффективный канал должен совпадать с каналом по умолчанию",
         )
     }
 
@@ -82,7 +86,7 @@ class AppUpdateManagerCheckTest {
         )
         assertIs<CheckUpdateState.Available>(manager.checkUpdateState.value)
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             manager.channelAccessState.value.current,
             "Должен использоваться канал по умолчанию",
         )
@@ -109,7 +113,7 @@ class AppUpdateManagerCheckTest {
             "Для пустого email channels.json не должен запрашиваться",
         )
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             manager.channelAccessState.value.current,
             "Для пустого email должен использоваться канал по умолчанию",
         )
@@ -134,7 +138,7 @@ class AppUpdateManagerCheckTest {
         assertEquals(emptyList(), snapshot.allowed, "Без email нельзя показывать сохранённые каналы")
         assertNull(snapshot.selected, "Без email нельзя показывать сохранённый выбранный канал")
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             snapshot.current,
             "Без email эффективный канал — канал по умолчанию",
         )
@@ -227,7 +231,7 @@ class AppUpdateManagerCheckTest {
 
         val state = assertIs<CheckUpdateState.Available>(manager.checkUpdateState.value)
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             state.update.channel,
             "Неизвестные каналы должны приводить к каналу по умолчанию",
         )
@@ -332,7 +336,7 @@ class AppUpdateManagerCheckTest {
             "Причина ошибки манифеста должна сохраняться",
         )
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             manager.channelAccessState.value.current,
             "Снимок каналов должен остаться доступным",
         )
@@ -480,15 +484,15 @@ class AppUpdateManagerCheckTest {
         )
         assertEquals(TypedChannel.DEV_CANARY, snapshot.selected, "Выбранный канал должен сохраниться")
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             snapshot.current,
-            "При fallback эффективный канал должен быть dev.canary",
+            "При fallback эффективный канал должен совпадать с каналом по умолчанию",
         )
         assertEquals(ChannelAccessSource.FALLBACK, snapshot.source, "Источник должен быть fallback")
 
         val state = assertIs<CheckUpdateState.Available>(manager.checkUpdateState.value)
         assertEquals(
-            TypedChannel.DEV_CANARY,
+            defaultChannel,
             state.update.channel,
             "Проверка должна идти по каналу по умолчанию",
         )

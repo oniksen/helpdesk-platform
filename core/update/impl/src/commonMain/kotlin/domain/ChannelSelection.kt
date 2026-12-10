@@ -12,7 +12,7 @@ import domain.models.channels.ChannelAccess
  */
 object ChannelSelection {
     /** Канал, выбираемый когда настройки доступа определить не удалось. */
-    const val DEFAULT_CHANNEL: String = UpdateChannel.DEV_CANARY
+    const val DEFAULT_CHANNEL: String = UpdateChannel.PROD
 
     /**
      * @param access доступ пользователя из файла каналов; null, если файл

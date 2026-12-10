@@ -29,8 +29,8 @@ interface AppUpdateManager {
      * Проверяет наличие обновления для текущей версии приложения.
      *
      * Канал: channels.json по email → selected / первый allowed → DEFAULT_CHANNEL
-     * (`dev.canary`). Если email == null, channels.json не запрашивается,
-     * используется DEFAULT_CHANNEL.
+     * (канал по умолчанию из клиентского кода). Если email == null,
+     * channels.json не запрашивается, используется DEFAULT_CHANNEL.
      *
      * Результат не возвращается: терминальное состояние публикуется
      * в [checkUpdateState] до завершения функции. После вызова вызывающий

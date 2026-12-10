@@ -26,6 +26,15 @@ class ChannelSelectionTest {
         )
     }
 
+    @Test
+    fun `uses prod as the client default channel`() {
+        assertEquals(
+            UpdateChannel.PROD,
+            ChannelSelection.DEFAULT_CHANNEL,
+            "Канал по умолчанию должен указывать на prod для всех таргетов",
+        )
+    }
+
     private data class Case(
         val name: String,
         val access: ChannelAccess?,
@@ -67,12 +76,12 @@ class ChannelSelectionTest {
             Case(
                 name = "файла каналов нет — канал по умолчанию",
                 access = null,
-                expected = "dev.canary",
+                expected = ChannelSelection.DEFAULT_CHANNEL,
             ),
             Case(
                 name = "записи о пользователе нет — канал по умолчанию",
                 access = ChannelAccess(allowed = emptyList(), selected = null),
-                expected = "dev.canary",
+                expected = ChannelSelection.DEFAULT_CHANNEL,
             ),
         )
     }

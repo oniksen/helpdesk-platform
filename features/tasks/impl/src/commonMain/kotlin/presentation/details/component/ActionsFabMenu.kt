@@ -46,6 +46,7 @@ internal fun ActionsFabMenu(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onAction: (TaskAction) -> Unit,
+    availableActions: List<TaskAction> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     FloatingActionButtonMenu(
@@ -64,7 +65,7 @@ internal fun ActionsFabMenu(
             }
         },
     ) {
-        ACTIONS.forEach { item ->
+        ACTIONS.filter { it.action in availableActions }.forEach { item ->
             FloatingActionButtonMenuItem(
                 onClick = { onAction(item.action) },
                 text = { Text(text = stringResource(item.label)) },

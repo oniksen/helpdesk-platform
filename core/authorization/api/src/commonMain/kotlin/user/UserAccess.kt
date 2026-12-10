@@ -16,20 +16,25 @@ data class UserAccess(
  * Определить доступ пользователя по группам и сырому уровню доступа.
  *
  * Роль берётся из групп: при наличии обеих групп приоритет у диспетчера.
+ * При отсутствии ключевых групп роль директора определяется из уровня доступа.
  * Неизвестный, пустой или устаревший уровень доступа не роняет разбор и даёт
- * [AccessLevel.EMPLOYEE].
+ * [AccessLevel.EMPLOYEE] и [UserRole.EMPLOYEE].
  */
 fun resolveUserAccess(
     groups: List<Int>,
     rawAccessLevel: String?,
-): UserAccess = UserAccess(
-    role = when {
+): UserAccess {
+    val accessLevel = rawAccessLevel.toAccessLevel()
+    val role = when {
         groups.contains(DISPATCHER_GROUP_ID) -> UserRole.DISPATCHER
         groups.contains(MANAGER_GROUP_ID) -> UserRole.MANAGER
+        accessLevel == AccessLevel.DEPARTMENT_HEAD -> UserRole.DEPARTMENT_HEAD
+        accessLevel == AccessLevel.COMPANY_DIRECTOR -> UserRole.COMPANY_DIRECTOR
+        accessLevel == AccessLevel.HOLDING_DIRECTOR -> UserRole.HOLDING_DIRECTOR
         else -> UserRole.EMPLOYEE
-    },
-    accessLevel = rawAccessLevel.toAccessLevel(),
-)
+    }
+    return UserAccess(role = role, accessLevel = accessLevel)
+}
 
 private fun String?.toAccessLevel(): AccessLevel {
     val normalized = this?.trim()?.replace(" ", "")?.uppercase() ?: return AccessLevel.EMPLOYEE

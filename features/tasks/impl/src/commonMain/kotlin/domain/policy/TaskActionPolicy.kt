@@ -1,17 +1,18 @@
 package domain.policy
 
+import access.AccessPolicy
+import access.UiFeature
 import domain.model.TaskAction
 import domain.model.TaskDetails
 import domain.model.TaskStatus
-import user.AccessLevel
 import user.UserAccess
-import user.UserRole
 
 /**
  * Клиентская политика доступности действий задачи.
  *
- * Правила аддитивные: действие доступно, если подходит роль или уровень доступа.
- * Политика нужна только для отображения — источник истины остаётся на сервере.
+ * Права (роль/уровень) проверяются через [AccessPolicy]; здесь остаются только
+ * правила статусов и порядок действий. Политика нужна только для отображения —
+ * источник истины остаётся на сервере.
  */
 internal object TaskActionPolicy {
 
@@ -25,71 +26,57 @@ internal object TaskActionPolicy {
 
     private class Rule(
         val action: TaskAction,
-        private val roles: Set<UserRole> = emptySet(),
-        private val levels: Set<AccessLevel> = emptySet(),
+        val feature: UiFeature,
         private val allowedStatuses: Set<TaskStatus>? = null,
         private val excludedStatuses: Set<TaskStatus> = emptySet(),
     ) {
-        fun matches(access: UserAccess): Boolean =
-            access.role in roles || access.accessLevel in levels
+        fun matches(access: UserAccess): Boolean = AccessPolicy.canAccess(feature, access)
 
         fun matches(status: TaskStatus): Boolean =
             (allowedStatuses == null || status in allowedStatuses) && status !in excludedStatuses
     }
 
-    private val STAFF = setOf(UserRole.MANAGER, UserRole.DISPATCHER)
-    private val DIRECTORS = setOf(
-        AccessLevel.DEPARTMENT_HEAD,
-        AccessLevel.COMPANY_DIRECTOR,
-        AccessLevel.HOLDING_DIRECTOR,
-    )
     private val TERMINAL_STATUSES = setOf(TaskStatus.CLOSED, TaskStatus.REJECTED)
 
     private val RULES = listOf(
         Rule(
             action = TaskAction.Close,
-            roles = STAFF,
+            feature = UiFeature.CloseTask,
             allowedStatuses = setOf(TaskStatus.REQUIRE_CHECK),
         ),
         Rule(
             action = TaskAction.SubmitForCheck,
-            levels = setOf(AccessLevel.DEPARTMENT_HEAD, AccessLevel.COMPANY_DIRECTOR),
+            feature = UiFeature.ToManagerCheck,
             excludedStatuses = TERMINAL_STATUSES + TaskStatus.REQUIRE_CHECK,
         ),
         Rule(
             action = TaskAction.Reject,
-            roles = STAFF,
-            levels = setOf(AccessLevel.HOLDING_DIRECTOR),
+            feature = UiFeature.RejectTask,
             excludedStatuses = TERMINAL_STATUSES,
         ),
         Rule(
             action = TaskAction.Rework,
-            roles = STAFF,
-            levels = DIRECTORS,
+            feature = UiFeature.ReworkTask,
             excludedStatuses = TERMINAL_STATUSES,
         ),
         Rule(
             action = TaskAction.Escalate,
-            roles = STAFF,
-            levels = DIRECTORS,
+            feature = UiFeature.EscalationTask,
             excludedStatuses = TERMINAL_STATUSES,
         ),
         Rule(
             action = TaskAction.Commercialize,
-            roles = STAFF,
-            levels = setOf(AccessLevel.DEPARTMENT_HEAD, AccessLevel.COMPANY_DIRECTOR),
+            feature = UiFeature.ChangeCommercial,
             excludedStatuses = TERMINAL_STATUSES,
         ),
         Rule(
             action = TaskAction.AssignEmployees,
-            roles = STAFF,
-            levels = DIRECTORS,
+            feature = UiFeature.EmployeeManagement,
             excludedStatuses = TERMINAL_STATUSES,
         ),
         Rule(
             action = TaskAction.Reopen,
-            roles = STAFF,
-            levels = DIRECTORS,
+            feature = UiFeature.ReopenTask,
             allowedStatuses = setOf(TaskStatus.CLOSED),
         ),
     )

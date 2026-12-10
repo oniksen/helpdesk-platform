@@ -24,6 +24,7 @@ kotlin {
             implementation(projects.core.authorization.api)
             implementation(projects.core.exception)
             implementation(projects.features.tasks.api)
+            implementation(projects.features.shared)
             implementation(projects.features.parking.api)
             implementation(projects.features.authorization.api)
 

@@ -1,6 +1,8 @@
 # Проверка обновлений после авторизации и индикатор в настройках
 
 **Дата:** 2026-12-09
+**Уточнено:** 2026-12-10 (учтены замечания по выбору канала, показу ошибок,
+сохранению прогресса этапов и отображению актуального канала)
 **Ветка:** `fix/update-check-after-auth` (создана от `develop`)
 **Статус:** черновик на согласование
 **Область:** `jvmApp`, `core:update`, `features:authorization`, `features:settings`, `webShell`, `webResources`
@@ -27,8 +29,14 @@
 - проверка выполняется **после успешной авторизации**;
 - при наличии обновления приложение **само скачивает и устанавливает** его;
 - на странице настроек показывается карточка обновления с **бесконечным круговым
-  индикатором** и текстом текущего этапа;
-- политику выбора канала в гейте **не меняем**, добавляем только диагностические логи;
+  индикатором** и текстом текущего этапа; при ошибке в той же карточке раскрывается
+  блок «Ошибка обновления» с подробным текстом, который можно скопировать;
+- политику выбора канала **упрощаем**: `selected` → все `allowed` по порядку →
+  `DEFAULT_CHANNEL`. Последний известный канал в выборе не участвует, добавляем
+  диагностические логи;
+- если ни один канал, включая `DEFAULT_CHANNEL`, не опубликован: web показывает
+  ошибку, JVM разлогинивает пользователя и оставляет его на экране авторизации
+  с сообщением «Нет доступной версии»;
 - Service Worker **перестаёт кэшировать сборки приложения** и обслуживает только гейт.
 
 ---
@@ -57,19 +65,24 @@ URL: `https://helpdesk.lpmti.ru/helpdesk-app/v2/users-settings/channels.json`
 - Всего 3 пользовательские записи: 2 с `selected = "dev.canary"`, 1 без `selected`
   с `allowed = ["dev.rc"]`.
 
-Следствие: новый или неизвестный пользователь получает канал `prod`, у которого сейчас
-нет публикации. Это отдельная серверная настройка, не дефект кода.
+Следствие: новый или неизвестный пользователь получает канал `prod` через поле
+`selected`, у которого сейчас нет публикации. Это отдельная серверная настройка,
+не дефект кода. Если `channels.json` недоступен или записи для пользователя нет,
+выбор после перебора `allowed` завершается на клиентском `DEFAULT_CHANNEL` =
+`dev.canary`; последний известный канал больше не используется.
 
 ### 2.3. Web-гейт
 
 - Для `dev.canary` ссылка `https://helpdesk.lpmti.ru/helpdesk-app/v2/channels/dev/canary/web/1.5.1000/`
   отдаёт `200 text/html`; `webApp.js` (56.9 МБ) и `styles.css` доступны по относительным
   путям. Редирект на актуальную canary-сборку работает.
-- Для `prod` таргет не опубликован. `GateApp` выбирает канал
+- Для `prod` таргет не опубликован. Сейчас `GateApp` выбирает канал
   `ChannelSelection.select(...)` → `prod`, получает `null` из `manifest.targetFor(prod)`
-  и вызывает `lastUrlFallback(...)`, то есть редирект на `storage.lastUrl`.
+  и делает редирект на `storage.lastUrl`. По данному решению фолбэк убирается, и гейт
+  показывает ошибку «Нет доступной версии».
 - Старая сборка `.../channels/dev/canary/web/1.4.1001/` сейчас отдаёт **404**.
-  Если `lastUrl` указывает на удалённую версию, пользователь увидит ошибку сервера.
+  После устранения `lastUrl`-фолбэка такой ответ больше не приводит к редиректу на
+  удалённую версию — пользователь сразу видит ошибку.
 
 ### 2.4. Service Worker
 
@@ -111,33 +124,46 @@ URL: `https://helpdesk.lpmti.ru/helpdesk-app/v2/users-settings/channels.json`
 2. При наличии более новой версии автоматически запускать существующий пайплайн
    установки: загрузка → проверка размера и SHA-256 → целостность zip → распаковка →
    замена файлов → перезапуск.
-3. Показывать на странице настроек карточку обновления с текущим этапом и
-   бесконечным круговым индикатором, пока процесс не завершён.
-4. Не показывать карточку, если обновлений нет, проверка недоступна или платформа
-   не поддерживает обновления.
+3. Показывать на странице настроек карточку обновления с текущим этапом,
+   бесконечным круговым индикатором и процентом выполнения этапа (как только UI
+   будет готов его отображать), пока процесс не завершён.
+4. Не показывать карточку, если обновлений нет или платформа не поддерживает
+   обновления. Если проверка/установка завершилась ошибкой, карточка остаётся и
+   показывает раскрывающийся блок с подробным текстом ошибки.
 5. Убрать мёртвую ветку кэширования сборок из Service Worker и явно зафиксировать,
    что SW обслуживает только гейт.
 6. Добавить в гейт диагностические логи выбора канала и результата резолва таргета
    без персональных данных.
 7. Проверить и описать корректность редиректа гейта на актуальную сборку выбранного
    канала.
+8. Если ни один канал, включая `DEFAULT_CHANNEL`, не имеет опубликованной сборки:
+   на web показать ошибку, на JVM не запускать пайплайн установки, разлогинить
+   пользователя и оставить его на экране авторизации с сообщением
+   «Нет доступной версии».
+9. Показывать в настройках актуальный канал, определённый серверными настройками
+   пользователя, а не константу `prod`.
 
 ### 3.2. Не-цели
 
-- Не менять политику выбора канала в `ChannelSelection`: `selected → первый allowed →
-  последний известный → dev.canary` остаётся как есть.
+- Не использовать последний известный канал при выборе: политика для всех таргетов —
+  `selected → все allowed по порядку → DEFAULT_CHANNEL`. Ветка с `lastChannel` в
+  web-гейте не достижима (резолвом версии занимается бутстрап-оболочка) и удаляется.
 - Не добавлять кнопку ручного запуска обновления и не менять пайплайн установки.
 - Не менять формат манифеста, DTO и мапперы.
 - Не добавлять индикатор обновления вне страницы настроек (никаких глобальных баннеров).
-- Не переносить JVM-модели `UpdateState`, `CheckUpdateState`, `AvailableUpdate` в
-  `commonMain`.
+- Не переносить JVM-модели `UpdateState`, `CheckUpdateState`, `AvailableUpdate` и
+  `CurrentStageState` в `commonMain`; данные, нужные UI (этап, процент, текст ошибки),
+  проходят через общий статус `AppUpdateStatus`.
 - Не исправлять удаление старых версий с сервера и не менять деплой в этой задаче.
 - Не трогать неиспользуемый модуль `features:update` (см. раздел 12).
 
 ### 3.3. Анти-цели
 
-- Блокировать запуск приложения или навигацию на время проверки/загрузки.
-- Показывать в UI или логах email, содержимое исключений, URL с токенами.
+- Блокировать навигацию на время загрузки/установки. Короткое ожидание результата
+  проверки версии перед переходом допустимо: без него нельзя реализовать разлогин
+  при отсутствии доступной версии.
+- Показывать в UI или логах email и URL с токенами. Подробный текст ошибки в карточке
+  очищается от чувствительных данных до показа и копирования.
 - Дублировать экран настроек через `expect/actual`.
 - Запускать повторные проверки/загрузки в цикле после ошибки.
 - Оставлять два независимых триггера проверки (в `main.kt` и после авторизации).
@@ -150,12 +176,15 @@ URL: `https://helpdesk.lpmti.ru/helpdesk-app/v2/users-settings/channels.json`
 |--------|---------|
 | Когда проверять | После успешной авторизации: вход по паролю и восстановление сессии |
 | Что делать при наличии обновления | Скачать и установить автоматически, затем перезапуск |
-| Что показывать в настройках | Карточка: заголовок, версия, текст этапа, бесконечный `CircularProgressIndicator` |
-| Канал в гейте | Не менять; только логи |
+| Что показывать в настройках | Карточка: заголовок, версия, текст этапа, бесконечный `CircularProgressIndicator`, процент этапа (для будущего UI) |
+| Выбор канала | `selected` → все `allowed` по порядку → `DEFAULT_CHANNEL` для всех таргетов; последний известный канал не используется |
+| Нет доступной версии | web — ошибка на гейте; JVM — установка не запускается, разлогин и экран авторизации с «Нет доступной версии» |
+| Канал в настройках | Берётся из результата проверки (`channelAccessState.current.alias`), а не из константы `prod` |
 | Service Worker | Убрать `cacheFirst` для сборок, оставить SW для гейта |
 | Связь JVM-менеджера с общими экранами | Тонкий общий контракт `AppUpdateService` + JVM-адаптер |
 | Повторный запуск проверки | Один раз за процесс; повтор — при следующем запуске приложения |
-| Показ ошибки проверки | Карточка скрыта; причина пишется в лог |
+| Показ ошибки обновления | Та же карточка: «Ошибка обновления» и раскрывающийся блок с подробным текстом, который можно скопировать; в лог не пишем |
+| Сохранение прогресса | `AppUpdateStatus.InProgress.progress` несёт процент из `CurrentStageState.Progress`; JVM-модели в `commonMain` не переносятся |
 
 ---
 
@@ -164,18 +193,23 @@ URL: `https://helpdesk.lpmti.ru/helpdesk-app/v2/users-settings/channels.json`
 ### Подход A — тонкий общий контракт + JVM-адаптер (**выбран**)
 
 В `core:update:api/commonMain` добавляется `AppUpdateService` с
-`StateFlow<AppUpdateStatus>` и методом `onAuthorized(email)`. JVM-адаптер в
-`core:update:impl/jvmMain` переводит существующие `checkUpdateState`/`updateState`
-в общий статус. Для web регистрируется no-op.
+`StateFlow<AppUpdateStatus>`, `StateFlow<String?>` для эффективного канала и
+`suspend fun onAuthorized(email)`, возвращающей исход проверки. JVM-адаптер в
+`core:update:impl/jvmMain` переводит существующие `checkUpdateState`/`updateState`/
+`channelAccessState` в общий статус. Для web регистрируется реализация, которая
+ничего не проверяет и берёт канал из `CurrentChannelProvider`.
 
 Плюсы:
 
 - общие ViewModel зависят от стабильного контракта, а не от внутренностей установщика;
 - JVM-пайплайн не меняется;
 - web-сборка не тянет JVM-код;
-- легко тестируется фейками.
+- легко тестируется фейками;
+- общий статус сохраняет процент этапа и текст ошибки, поэтому глубокие JVM-модели
+  не протекают в UI, но данные для будущего UI не теряются.
 
-Минусы: появляется дополнительный слой маппинга.
+Минусы: один тонкий слой маппинга `UpdateState → AppUpdateStatus`, который к тому же
+служит границей архитектуры (см. §5.1).
 
 ### Подход B — перенести JVM-модели в `commonMain`
 
@@ -189,6 +223,30 @@ URL: `https://helpdesk.lpmti.ru/helpdesk-app/v2/users-settings/channels.json`
 
 Общий экран получает платформенную реализацию карточки. Плюсы: изоляция. Минусы:
 дублирование UI и логики, расхождение текстов. Отклонён.
+
+### 5.1. Решение по сохранению прогресса этапа
+
+`CurrentStageState.Progress.value` (0..100) живёт в `core/update/api/jvmMain`, то есть
+недоступен общему UI. Три варианта:
+
+1. **Дополнить `UpdateState` новыми состояниями, переиспользовав `CurrentStageState`.**
+   Отклонён: это утолщает JVM-модель, не решает задачу доставки данных в `commonMain`
+   и дублирует уже существующий `AppUpdateStatus`.
+2. **Перенести `CurrentStageState`/`UpdateState` в `commonMain`.** Отклонён по тем же
+   причинам, что и подход B: внутренние этапы установщика протекают в общий UI,
+   web получает лишние JVM-типы, затрагиваются чужие тесты.
+3. **Обогатить общий `AppUpdateStatus` (**выбрано**).** `InProgress` получает поле
+   `progress: Float?`, `Failed` — `details: String?`. JVM-адаптер остаётся единственным
+   местом перевода `UpdateState`/`CheckUpdateState` в общий статус.
+
+Обоснование: это и есть граница чистой архитектуры — common-слой зависит только от своего
+контракта, а JVM-специфичные модели остаются в JVM-source-set. Маппинг — чистая
+функция без сайд-эффектов, её легко покрыть табличными тестами на всех вариантах
+`UpdateState` и `CurrentStageState`. Прогресс и текст ошибки не потеряются: когда UI
+настроек научится их показывать, менять контракт и адаптер не придётся.
+
+Отдельный маппер `AppUpdatePhase → StringResource` в настройках остаётся: он
+преобразует этап в ресурс, а не дублирует JVM-модель.
 
 ---
 
@@ -214,12 +272,25 @@ interface AppUpdateService {
     /** Текущее состояние обновления для UI. */
     val state: StateFlow<AppUpdateStatus>
 
+    /** Эффективный канал проверки; null, если проверка ещё не запускалась. */
+    val channel: StateFlow<String?>
+
     /**
-     * Вызывается после успешной авторизации.
+     * Вызывается после успешной авторизации. suspend нужен, чтобы вызывающий
+     * дождался результата проверки перед переходом на главный экран.
      *
      * @param email email авторизованного пользователя; null, если он неизвестен.
      */
-    fun onAuthorized(email: String?)
+    suspend fun onAuthorized(email: String?): UpdateCheckOutcome
+}
+
+/** Исход проверки, который нужен экрану авторизации до перехода. */
+sealed interface UpdateCheckOutcome {
+    /** Продолжить вход: обновления нет или установка запущена в фоне. */
+    data object Continue : UpdateCheckOutcome
+
+    /** Нет доступной версии: сбросить сессию и остаться на экране входа. */
+    data object NoVersionAvailable : UpdateCheckOutcome
 }
 
 /** Состояние обновления, которое умеет отображать общий UI. */
@@ -231,11 +302,16 @@ sealed interface AppUpdateStatus {
     data class InProgress(
         val phase: AppUpdatePhase,
         val version: String? = null,
+        /** Процент текущего этапа 0..100 из CurrentStageState.Progress; null, если неизвестен. */
+        val progress: Float? = null,
         val secondsToRestart: Int? = null,
     ) : AppUpdateStatus
 
-    /** Установка прервана на этапе [phase]. Повтор — при следующем запуске. */
-    data class Failed(val phase: AppUpdatePhase) : AppUpdateStatus
+    /** Ошибка проверки или установки: карточка остаётся и показывает детали. */
+    data class Failed(
+        val phase: AppUpdatePhase? = null,
+        val details: String? = null,
+    ) : AppUpdateStatus
 }
 
 /** Этапы, которые видит пользователь. */
@@ -250,19 +326,26 @@ enum class AppUpdatePhase {
 }
 
 /** Реализация для платформ без обновлений (web). */
-object NoOpAppUpdateService : AppUpdateService {
+class NoOpAppUpdateService(
+    initialChannel: String? = null,
+) : AppUpdateService {
     override val state: StateFlow<AppUpdateStatus> =
         MutableStateFlow<AppUpdateStatus>(AppUpdateStatus.Hidden)
+    override val channel: StateFlow<String?> = MutableStateFlow(initialChannel)
 
-    override fun onAuthorized(email: String?) = Unit
+    override suspend fun onAuthorized(email: String?): UpdateCheckOutcome =
+        UpdateCheckOutcome.Continue
 }
 ```
 
 Требования:
 
 - файл не импортирует JVM-классы;
-- `NoOpAppUpdateService` не пишет логов;
-- состояние `Failed` не содержит текста исключения — только этап.
+- `NoOpAppUpdateService` не пишет логов и не меняет состояние;
+- `Failed.details` — уже очищенный от чувствительных данных текст; само исключение
+  в общий статус не попадает;
+- `progress` — процент текущего этапа 0..100; текущий UI может его не показывать,
+  но контракт должен его нести для будущего отображения.
 
 ### 6.2. JVM-адаптер
 
@@ -273,63 +356,121 @@ object NoOpAppUpdateService : AppUpdateService {
 class AppUpdateServiceJvm(
     private val manager: AppUpdateManager,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-) : AppUpdateService
+) : AppUpdateService {
+
+    private val _state = MutableStateFlow<AppUpdateStatus>(AppUpdateStatus.Hidden)
+    override val state: StateFlow<AppUpdateStatus> = _state
+
+    private val _channel = MutableStateFlow<String?>(null)
+    override val channel: StateFlow<String?> = _channel
+
+    private val started = AtomicBoolean(false)
+}
 ```
 
-Алгоритм `onAuthorized(email)`:
+Алгоритм `onAuthorized(email)` (suspend, результат нужен экрану авторизации):
 
 1. `AtomicBoolean.compareAndSet(false, true)` — один запуск на процесс; повторные
-   вызовы игнорируются.
-2. В `scope.launch`:
-   - `_state.value = InProgress(CHECKING)`;
-   - `manager.checkUpdate(email)`;
-   - если `manager.checkUpdateState.value` не `CheckUpdateState.Available` —
-     `_state.value = Hidden`, выход;
-   - иначе `_state.value = InProgress(DOWNLOADING, version)` и
-     `manager.startUpdate()`;
-   - параллельно запустить сбор `manager.updateState` и маппить его в `_state`.
+   вызовы сразу возвращают `UpdateCheckOutcome.Continue`.
+2. `_state.value = InProgress(CHECKING)`; запустить сбор `manager.channelAccessState`
+   и маппить `current.alias` в `_channel` (актуальный канал виден в настройках даже
+   до завершения проверки).
+3. `manager.checkUpdate(email)` — дожидаемся терминального состояния.
+4. Разбор `manager.checkUpdateState.value`:
 
-Маппинг `UpdateState` → `AppUpdateStatus`:
+| `checkUpdateState` | `_state` | Результат |
+|--------------------|----------|-----------|
+| `Available` | `InProgress(DOWNLOADING, version)` | `Continue` |
+| `IsUpToDate` | `Hidden` | `Continue` |
+| `Unavailable(NO_PUBLISHED_BUILD)` | `Hidden` | `NoVersionAvailable` |
+| `Unavailable(UNSUPPORTED_PLATFORM)` | `Hidden` | `Continue` (обновления на этой ОС невозможны, но вход разрешён) |
+| `Error(error)` | `Failed(CHECKING, details = renderCheckErrorDetails(error))` | `Continue` |
 
-| `UpdateState` | `AppUpdateStatus` |
-|---------------|-------------------|
-| `Idle` | не публиковать (пропустить) |
-| `Loading(stage)` | `InProgress(DOWNLOADING, version)` |
-| `Verification(stage)` | `InProgress(VERIFYING, version)` |
-| `IntegrityChecking(stage)` | `InProgress(VERIFYING, version)` |
-| `Unpacking(stage)` | `InProgress(UNPACKING, version)` |
-| `Installation(stage)` | `InProgress(INSTALLING, version)` |
-| `CleaningTemporaryFiles(stage)` | `InProgress(CLEANING, version)` |
-| `Restarting(remaining)` | `InProgress(RESTARTING, version, secondsToRestart = remaining)` |
+5. Для `Available`: запустить сбор `manager.updateState` **до** `manager.startUpdate()`,
+   затем вызвать `startUpdate()`; установка идёт в фоне, navigation не блокируется.
 
-Для `stage is CurrentStageState.Error` на любом этапе → `Failed(phase)`.
-Для `CurrentStageState.Idle`, `Progress`, `Success` → `InProgress(phase, version)`.
+Маппинг `UpdateState` → `AppUpdateStatus` (чистая функция, табличный тест):
+
+| `UpdateState` | `AppUpdateStatus` | `progress` |
+|---------------|-------------------|------------|
+| `Idle` | не публиковать (пропустить) | — |
+| `Loading(stage)` | `InProgress(DOWNLOADING, version)` | из `stage` |
+| `Verification(stage)` | `InProgress(VERIFYING, version)` | из `stage` |
+| `IntegrityChecking(stage)` | `InProgress(VERIFYING, version)` | из `stage` |
+| `Unpacking(stage)` | `InProgress(UNPACKING, version)` | из `stage` |
+| `Installation(stage)` | `InProgress(INSTALLING, version)` | из `stage` |
+| `CleaningTemporaryFiles(stage)` | `InProgress(CLEANING, version)` | из `stage` |
+| `Restarting(remaining)` | `InProgress(RESTARTING, version, secondsToRestart = remaining)` | `null` |
+
+- `progress` из `stage`: `CurrentStageState.Progress(value)` → `value`, остальные
+  состояния этапа → `null`. Процент доставляется в общий статус и пока не рисуется UI.
+- `CurrentStageState.Error(message)` на любом этапе → `Failed(phase,
+  details = message ?: "Неизвестная ошибка этапа")`; карточка остаётся видимой.
+- `CurrentStageState.Idle` / `Success` → `InProgress(phase, version, progress = null)`.
+
+`renderCheckErrorDetails(error: AppException.UpdateError): String` — чистая функция
+в `jvmMain`: собирает текст из `error.message` и причины `error.cause` (класс +
+сообщение), затем вырезает email и токеноподобные параметры. Ни original exception,
+ни чувствительные данные в общий статус не попадают. Покрывается юнит-тестом.
 
 Особенности:
 
 - `version` берётся из `AvailableUpdate.version.toString()` (например, `1.5.0-Alpha.1`).
+- Канал берётся из `manager.channelAccessState.value.current.alias` (например,
+  `dev.canary`), а не из константы `prod`.
 - Коллектор `updateState` запускается **до** `manager.startUpdate()`, чтобы не потерять
   первые эмиссии. `Idle` пропускается, иначе `DOWNLOADING` на мгновение сменится на
   `CHECKING`.
 - Scope — время жизни процесса; отменять его не нужно.
-- В логах: `[AppUpdateService]` + этап + версия. Запрещено печатать email и текст
-  исключения; для ошибок — только `error::class.simpleName`.
+- В логах только `[AppUpdateService]` + этап + версия без персональных данных.
+  Причина ошибки пишется в карточку, **в лог не пишется**.
+
+#### Выбор канала на JVM
+
+Политика `selected → все allowed → DEFAULT_CHANNEL` применяется ко всем таргетам,
+включая JVM. Менеджер работает с типизированным `UpdateChannel`, поэтому использует
+ту же константу через `UpdateChannel.fromAlias(ChannelSelection.DEFAULT_CHANNEL)`:
+
+- `AppUpdateManagerImpl.snapshotFrom`: при отсутствии валидного `selected` и `allowed`
+  эффективный канал — `DEFAULT_CHANNEL` (`dev.canary`), а не `PROD`;
+- `AppUpdateManagerImpl.resolveSnapshot`: при ошибке `channels.json` или отсутствии
+  email эффективный канал тоже `DEFAULT_CHANNEL`, а не `PROD`;
+- `ChannelAccessSnapshot.current` по умолчанию — `DEFAULT_CHANNEL`;
+- KDoc `AppUpdateManager.checkUpdate` обновляется: «channels.json по email → selected /
+  первый allowed → DEFAULT_CHANNEL; без email — DEFAULT_CHANNEL»;
+- `CurrentChannelProviderImpl.jvm` (`prod`) больше не является источником канала
+  для JVM-настроек: канал приходит через `AppUpdateService.channel`.
+
+Это меняет часть существующих проверок в `AppUpdateManagerCheckTest`: ожидание `PROD`
+при ошибке каналов и без email заменяется на `dev.canary`.
 
 ### 6.3. Точка запуска после авторизации
 
 `features/authorization/impl/src/commonMain/kotlin/presentation/viewmodel/AuthorizationScreenViewModel.kt`:
 
 - добавить зависимость `appUpdateService: AppUpdateService`;
-- после успешного входа, когда сохранены auth data, autoLogin и userData,
-  и до `delay(1_000.milliseconds)`/`openHomeScreen()`, вызвать
+- после успешного входа, когда сохранены auth data, autoLogin и userData, и до
+  `delay(1_000.milliseconds)`/`openHomeScreen()`, дождаться
   `appUpdateService.onAuthorized(email)`;
 - в ветке восстановления сессии после `dataRestored == true` получить email из
-  `authorizer.getUserData().email` (через `runCatching`) и вызвать
-  `appUpdateService.onAuthorized(restoredEmail)` до `openHomeScreen()`;
+  `authorizer.getUserData().email` (через `runCatching`) и так же дождаться
+  `appUpdateService.onAuthorized(restoredEmail)`;
 - при ошибке входа/восстановления не вызывать.
 
-Вызов не должен быть `suspend` в UI-корутине: `onAuthorized` немедленно возвращает
-управление и работает в собственном scope адаптера.
+Обработка результата `UpdateCheckOutcome`:
+
+- `Continue` → обычный переход `openHomeScreen()`. Обновление (если есть) продолжается
+  в фоне адаптера и навигацию не задерживает.
+- `NoVersionAvailable` → **новое поведение**: очистить сохранённую сессию и autoLogin
+  (`authorizer.clearAuthState()`), снять `inProgress`, показать ошибку
+  `auth_error_no_version` («Нет доступной версии») через существующий
+  `showAuthorizationError(...)` и **не** вызывать `openHomeScreen()`. Пользователь
+  остаётся на экране авторизации с полем ввода и сообщением об ошибке.
+
+Вызов `onAuthorized` теперь `suspend` и выполняется внутри уже существующего
+`scope.launch` ViewModel: ожидается только проверка версии (один сетевой запрос),
+установка по-прежнему fire-and-forget. Это необходимо, чтобы успеть разлогинить
+пользователя до перехода.
 
 `features/authorization/impl/src/commonMain/kotlin/navigation/AuthorizationScreenModule.kt`:
 добавить `appUpdateService = koinInject()`.
@@ -352,12 +493,18 @@ data class SettingsUiState(
 
 `SettingsScreenViewModel`:
 
-- новая зависимость `appUpdateService: AppUpdateService`;
-- в `init` подписаться: `scope.launch { appUpdateService.state.collect { status ->
-  updateState { copy(updateStatus = status) } } }`;
-- версию и канал заполнять как сейчас.
+- новая зависимость `appUpdateService: AppUpdateService` вместо `CurrentChannelProvider`;
+- в `init` подписаться на два потока:
+  `scope.launch { appUpdateService.state.collect { status -> updateState { copy(updateStatus = status) } } }`
+  и `scope.launch { appUpdateService.channel.collect { channel -> updateState { copy(currentChannel = channel) } } }`;
+- версию заполнять как сейчас; канал брать **только** из `appUpdateService.channel`,
+  чтобы в карточке отображался канал из серверных настроек пользователя (`dev.canary`),
+  а не захардкоженный `prod` из `CurrentChannelProviderImpl.jvm`.
+- web-реализация сервиса передаёт в `channel` значение `CurrentChannelProvider.provide()`,
+  поэтому поведение web-настроек сохраняется.
 
-`SettingsModule` передаёт `appUpdateService = koinInject()`.
+`SettingsModule` передаёт `appUpdateService = koinInject()` и больше не передаёт
+`currentChannelProvider`.
 
 Новый composable:
 `features/settings/impl/src/commonMain/kotlin/presentation/screen/shared/version/UpdateCard.kt`.
@@ -365,14 +512,25 @@ data class SettingsUiState(
 Требования к карточке:
 
 - `Card`, тот же стиль, что `VersionCard` (`surfaceContainerLow`);
-- строка: круговой индикатор + колонка с заголовком и текстом этапа;
-- `CircularProgressIndicator` без аргумента `progress` — бесконечная прокрутка;
+- для `InProgress`: строка «волновой» (indeterminate) `CircularProgressIndicator` +
+  колонка с заголовком и текстом текущего этапа; индикатор без аргумента `progress`,
   размер `24.dp`, `strokeWidth = 3.dp`, `Modifier.testTag("settings_update_progress")`;
-- индикатор показывается только для `InProgress`; для `Failed` — без индикатора;
-- заголовок: «Обновление»;
-- вторая строка: текст этапа; при известной версии — «Версия 1.5.0-Alpha.1»;
-- для `RESTARTING` с `secondsToRestart` — «Перезапуск через N с»;
-- для `Failed` — «Не удалось установить обновление. Повторим при следующем запуске»;
+- заголовок в процессе: «Обновление»; вторая строка — текст этапа; при известной
+  версии — «Версия 1.5.0-Alpha.1»; для `RESTARTING` с `secondsToRestart` —
+  «Перезапуск через N с»;
+- `status.progress` (процент этапа) пока не рисуется, но сохраняется в состоянии
+  карточки для будущего UI;
+- для `Failed`: индикатор убирается, карточка **остаётся видимой**. Заголовок —
+  «Ошибка обновления», подзаголовок — «Не удалось установить обновление. Повторим
+  при следующем запуске» (для ошибки проверки — отдельный текст из ресурса);
+- в карточке `Failed` показывается раскрывающийся блок: строка-кнопка с подписью
+  «Подробности ошибки» и иконкой `ExpandMore`/`ExpandLess`
+  (`Modifier.testTag("settings_update_error_toggle")`); при раскрытии — текст
+  `details` (`Modifier.testTag("settings_update_error_details")`) и кнопка
+  «Копировать» (`Modifier.testTag("settings_update_error_copy")`), пишущая `details`
+  в буфер через `LocalClipboardManager.current`;
+- подробный текст ошибки уже очищен адаптером и не содержит email, токенов и
+  содержимого трассировки стека;
 - карточка не создаётся для `Hidden`.
 
 В `SettingsScreenCompact` после `VersionCard`:
@@ -402,6 +560,17 @@ if (state.updateStatus !is AppUpdateStatus.Hidden) {
 <string name="settings_update_restarting_in">Перезапуск через %1$d с</string>
 <string name="settings_update_version">Версия %1$s</string>
 <string name="settings_update_failed">Не удалось установить обновление. Повторим при следующем запуске</string>
+<string name="settings_update_error_title">Ошибка обновления</string>
+<string name="settings_update_check_failed">Не удалось проверить наличие обновлений</string>
+<string name="settings_update_error_details">Подробности ошибки</string>
+<string name="settings_update_error_copy">Копировать</string>
+<string name="settings_update_error_unknown">Неизвестная ошибка этапа</string>
+```
+
+В `features/authorization/impl/src/commonMain/composeResources/values/strings.xml`:
+
+```xml
+<string name="auth_error_no_version">Нет доступной версии</string>
 ```
 
 Сопоставление этап → ресурс вынести в чистую функцию
@@ -427,11 +596,15 @@ single<AppUpdateService> { AppUpdateServiceJvm(manager = get()) }
 
 ```kotlin
 private val updateModule = module {
-    single<AppUpdateService> { NoOpAppUpdateService }
+    single<AppUpdateService> {
+        NoOpAppUpdateService(initialChannel = get<CurrentChannelProvider>().provide())
+    }
 }
 ```
 
-и добавить `updateModule` в `koinModules`.
+и добавить `updateModule` в `koinModules`. Канал для web-настроек берётся из уже
+зарегистрированного в `DiProvider` `CurrentChannelProvider`, чтобы сохранить текущее
+поведение (`localStorage`).
 
 `webApp/build.gradle.kts`: добавить `implementation(projects.core.update.api)`.
 
@@ -455,18 +628,25 @@ private val updateModule = module {
 
 `webShell/src/jsMain/kotlin/org/lpmti/helpdeskplatform/gate/GateApp.kt`:
 
+- выбор канала — `ChannelSelection.select(access)` без параметра `lastChannel`;
 - при успешном резолве таргета:
   `[gate] Сборка: channel=<channel>, version=<version>`;
-- при fallback:
-  `[gate] Фолбэк на последнюю сборку: channel=<channel>, reason=<причина>`;
+- если таргета нет ни для одного канала, включая `DEFAULT_CHANNEL`:
+  `ui.showError("Нет доступной версии")` и лог
+  `[gate] Нет доступной версии: channel=<channel>`. Редирект на `lastUrl` больше не
+  выполняется, функция `lastUrlFallback` и `GateStorage.lastUrl`/`KEY_LAST_URL`
+  удаляются как мёртвые;
+- `storage.lastChannel = channel` оставляем только как кэш для отображения канала
+  в web-настройках через `CurrentChannelProvider`; в выборе канала он не участвует;
 - email, `allowed`, `users` в лог не попадают.
 
-Добавить чистые функции вроде `renderTargetResolvedLog` и `renderFallbackLog`,
-чтобы покрыть их тестами (`GateAppLogTest`).
+Добавить чистые функции `renderTargetResolvedLog` и `renderNoVersionLog`, чтобы покрыть
+их тестами (`GateAppLogTest`). Уже существующая `renderChannelSelectionLog` остаётся.
 
-Политику `ChannelSelection` не менять. В документе фиксируем: пользователи с
-`selected = prod` (и `allowed = dev.rc`) не получат canary автоматически, пока
-сервер не опубликует их канал или не изменит `channels.json`.
+Политика `ChannelSelection` фиксирована для всех таргетов: `selected` → все `allowed`
+по порядку → `DEFAULT_CHANNEL`. Пользователи с `selected = prod` (и `allowed = dev.rc`)
+не получат canary автоматически, пока сервер не опубликует их канал или не изменит
+`channels.json`; при отсутствии публикации они видят ошибку «Нет доступной версии».
 
 #### Service Worker
 
@@ -496,8 +676,10 @@ private val updateModule = module {
 | `core/update/api/src/commonMain/kotlin/domain/AppUpdateService.kt` | Контракт, статусы, no-op |
 | `core/update/impl/src/jvmMain/kotlin/domain/AppUpdateServiceJvm.kt` | JVM-адаптер |
 | `core/update/impl/src/jvmTest/kotlin/domain/AppUpdateServiceJvmTest.kt` | Тесты адаптера |
+| `core/update/impl/src/jvmMain/kotlin/domain/UpdateErrorTextMapper.kt` | Очищенный текст ошибки |
+| `core/update/impl/src/jvmTest/kotlin/domain/UpdateErrorTextMapperTest.kt` | Тест очистки текста |
 | `core/update/api/src/commonTest/kotlin/domain/NoOpAppUpdateServiceTest.kt` | Тест no-op |
-| `features/settings/impl/src/commonMain/kotlin/presentation/screen/shared/version/UpdateCard.kt` | Карточка |
+| `features/settings/impl/src/commonMain/kotlin/presentation/screen/shared/version/UpdateCard.kt` | Карточка и блок ошибки |
 | `features/settings/impl/src/commonMain/kotlin/presentation/utils/UpdateStatusMapper.kt` | Этап → ресурс |
 | `features/settings/impl/src/commonTest/kotlin/presentation/utils/UpdateStatusMapperTest.kt` | Тест маппинга |
 
@@ -507,19 +689,27 @@ private val updateModule = module {
 |------|-----------|
 | `jvmApp/src/jvmMain/kotlin/org/lpmti/helpdeskplatform/main.kt` | Удалить мёртвый `LaunchedEffect` и `updateManager` |
 | `jvmApp/src/jvmMain/kotlin/org/lpmti/helpdeskplatform/JvmAppDefinition.kt` | Биндинг `AppUpdateService` |
-| `webApp/src/webMain/kotlin/org/lpmti/helpdeskplatform/WebAppDefinition.kt` | No-op биндинг |
+| `webApp/src/webMain/kotlin/org/lpmti/helpdeskplatform/WebAppDefinition.kt` | No-op биндинг с каналом |
 | `webApp/build.gradle.kts` | Зависимость `core:update:api` |
+| `core/update/impl/src/commonMain/kotlin/domain/ChannelSelection.kt` | Выбор без `lastChannel` |
+| `core/update/impl/src/commonTest/kotlin/domain/ChannelSelectionTest.kt` | Обновлённые случаи |
+| `core/update/impl/src/jvmMain/kotlin/domain/AppUpdateManagerImpl.kt` | Fallback на `DEFAULT_CHANNEL` |
+| `core/update/impl/src/jvmTest/kotlin/domain/AppUpdateManagerCheckTest.kt` | Новые ожидания канала |
+| `core/update/api/src/jvmMain/kotlin/domain/AppUpdateManager.kt` | Обновлённый KDoc |
+| `core/update/api/src/jvmMain/kotlin/domain/model/ChannelAccessSnapshot.kt` | Канал по умолчанию |
 | `features/authorization/impl/build.gradle.kts` | Зависимость `core:update:api` |
-| `features/authorization/impl/src/commonMain/kotlin/presentation/viewmodel/AuthorizationScreenViewModel.kt` | Вызов `onAuthorized` |
+| `features/authorization/impl/src/commonMain/kotlin/presentation/viewmodel/AuthorizationScreenViewModel.kt` | Вызов `onAuthorized`, разлогин при `NoVersionAvailable` |
 | `features/authorization/impl/src/commonMain/kotlin/navigation/AuthorizationScreenModule.kt` | `koinInject()` |
+| `features/authorization/impl/src/commonMain/composeResources/values/strings.xml` | `auth_error_no_version` |
 | `features/authorization/impl/src/commonTest/kotlin/presentation/viewmodel/AuthorizationScreenViewModelTest.kt` | Новые проверки |
 | `features/settings/impl/src/commonMain/kotlin/presentation/state/SettingsUiState.kt` | Поле `updateStatus` |
-| `features/settings/impl/src/commonMain/kotlin/presentation/viewmodel/SettingsScreenViewModel.kt` | Подписка на статус |
-| `features/settings/impl/src/commonMain/kotlin/navigation/SettingsModule.kt` | `koinInject()` |
+| `features/settings/impl/src/commonMain/kotlin/presentation/viewmodel/SettingsScreenViewModel.kt` | Подписка на статус и канал |
+| `features/settings/impl/src/commonMain/kotlin/navigation/SettingsModule.kt` | `koinInject()`, без `CurrentChannelProvider` |
 | `features/settings/impl/src/commonMain/kotlin/presentation/screen/compact/SettingsScreenCompact.kt` | Вставка `UpdateCard` |
 | `features/settings/impl/src/commonMain/composeResources/values/strings.xml` | Новые строки |
 | `features/settings/impl/src/commonTest/kotlin/presentation/viewmodel/SettingsScreenViewModelTest.kt` | Фейк и проверки |
-| `webShell/src/jsMain/kotlin/org/lpmti/helpdeskplatform/gate/GateApp.kt` | Логи |
+| `webShell/src/jsMain/kotlin/org/lpmti/helpdeskplatform/gate/GateApp.kt` | Логи, ошибка без `lastUrl` |
+| `webShell/src/jsMain/kotlin/org/lpmti/helpdeskplatform/gate/GateStorage.kt` | Удаление `lastUrl` |
 | `webShell/src/jsTest/kotlin/org/lpmti/helpdeskplatform/gate/GateAppLogTest.kt` | Тесты логов |
 | `webResources/update-sw.js` | Удаление `cacheFirst`, версия 5 |
 | `build.gradle.kts` | Версия `1.5.0-alpha.1` для web и jvm |
@@ -544,13 +734,15 @@ private val updateModule = module {
 Тесты:
 
 - `` `no-op update service keeps hidden state`() ``;
-- `` `no-op update service ignores authorization`() ``.
+- `` `no-op update service ignores authorization`() ``;
+- `` `no-op update service keeps provided channel`() ``.
 
 Критерии приёмки:
 
 - модуль компилируется для js и jvm;
-- `AppUpdateStatus` и `AppUpdatePhase` не зависят от JVM;
-- no-op не бросает исключений и не меняет состояние.
+- `AppUpdateStatus`, `AppUpdatePhase` и `UpdateCheckOutcome` не зависят от JVM;
+- `InProgress.progress` и `Failed.details` доступны общему UI;
+- no-op не бросает исключений, не меняет состояние и возвращает `Continue`.
 
 ### T2. JVM-адаптер
 
@@ -566,22 +758,38 @@ private val updateModule = module {
 - `` `passes the authorized email to the channel check`() ``;
 - `` `starts installation when a newer version is available`() ``;
 - `` `hides the card when the installed version is current`() ``;
-- `` `hides the card when no build is published`() ``;
-- `` `hides the card when the update check fails`() ``;
+- `` `returns no version available when no channel has a published build`() ``;
+- `` `shows sanitized check error details in failed status`() ``;
 - `` `maps every installation stage to a user facing phase`() ``;
 - `` `maps a stage error to a failed status`() ``;
+- `` `keeps stage progress in the in progress status`() ``;
 - `` `keeps restart countdown in the restarting phase`() ``;
+- `` `exposes the effective channel from channel access snapshot`() ``;
 - `` `ignores repeated authorization calls`() ``.
 
-Фейк `AppUpdateManager` хранит `MutableStateFlow` для `checkUpdateState` и
-`updateState`, записывает email и количество вызовов `checkUpdate`/`startUpdate`.
-Scope теста передаётся в конструктор (`TestScope.backgroundScope`).
+Отдельно (`UpdateErrorTextMapperTest`):
+
+- `` `removes emails and tokens from error details`() ``;
+
+В `AppUpdateManagerCheckTest` обновляются ожидания канала:
+
+- `` `falls back to default channel when channels file is unavailable`() ``;
+
+Фейк `AppUpdateManager` хранит `MutableStateFlow` для `checkUpdateState`,
+`updateState` и `channelAccessState`, записывает email и количество вызовов
+`checkUpdate`/`startUpdate`. Scope теста передаётся в конструктор
+(`TestScope.backgroundScope`).
 
 Критерии приёмки:
 
 - `startUpdate()` вызывается только при `Available`;
+- `Unavailable(NO_PUBLISHED_BUILD)` даёт `NoVersionAvailable` и не запускает установку;
+  `Unavailable(UNSUPPORTED_PLATFORM)` — `Continue` и скрытую карточку;
+- `Error` даёт `Failed` с очищенным текстом, а не пустую карточку;
 - `updateState.Idle` не затирает текущий этап;
-- ошибка этапа даёт `Failed`;
+- `CurrentStageState.Progress` доезжает до `InProgress.progress`;
+- ошибка этапа даёт `Failed` с деталями;
+- канал в `_channel` совпадает с `channelAccessState.current.alias`;
 - повторный `onAuthorized` не запускает вторую проверку.
 
 ### T3. DI для web и JVM
@@ -608,14 +816,19 @@ Scope теста передаётся в конструктор (`TestScope.back
 - `` `starts update check after successful login`() ``;
 - `` `does not start update check when login fails`() ``;
 - `` `starts update check after session restore`() ``;
-- `` `does not start update check when session restore fails`() ``.
+- `` `does not start update check when session restore fails`() ``;
+- `` `logs out and stays on auth screen when no version is available`() ``;
+- `` `keeps navigation when the update check succeeds`() ``.
 
 Критерии приёмки:
 
 - вход по паролю вызывает `onAuthorized(email)` ровно один раз;
 - восстановление сессии вызывает `onAuthorized(email из getUserData())`;
 - ошибки и отмена не вызывают;
-- переход на задачи не ждёт проверки.
+- при `Continue` переход на задачи выполняется после результата проверки, но не ждёт
+  загрузки/установки;
+- при `NoVersionAvailable` сессия очищается, показывается `auth_error_no_version`,
+  перехода на задачи нет.
 
 ### T5. Карточка в настройках
 
@@ -623,20 +836,28 @@ Scope теста передаётся в конструктор (`TestScope.back
 
 Файлы: `SettingsUiState.kt`, `SettingsScreenViewModel.kt`, `SettingsModule.kt`,
 `UpdateCard.kt`, `UpdateStatusMapper.kt`, `SettingsScreenCompact.kt`,
-`strings.xml`, тесты ViewModel и маппера.
+`strings.xml`, тесты ViewModel, маппера и `UpdateCardTest.kt` (`jvmTest`).
 
 Тесты:
 
 - `` `exposes update status from the update service`() ``;
+- `` `exposes effective channel from the update service`() ``;
 - `` `keeps update card hidden by default`() ``;
+- `` `keeps stage progress in the exposed status`() ``;
 - `` `maps every phase to its own text resource`() ``;
-- `` `uses restart countdown text when seconds are known`() ``.
+- `` `uses restart countdown text when seconds are known`() ``;
+- `` `shows expandable error details in the update card`() ``;
+- `` `copies error details to the clipboard`() ``.
 
 Критерии приёмки:
 
 - `Hidden` не создаёт карточку;
-- `InProgress` показывает бесконечный индикатор и текст этапа;
-- `Failed` показывает текст ошибки без индикатора;
+- `InProgress` показывает бесконечный «волновой» индикатор и текст этапа;
+- `progress` сохранён в состоянии карточки для будущего UI;
+- `Failed` показывает заголовок «Ошибка обновления», раскрывающийся блок с деталями
+  и кнопку копирования, индикатор убран;
+- канал в `VersionCard` берётся из сервиса и показывает актуальное значение
+  (`dev.canary`), а не `prod`;
 - версия отображается, если известна;
 - все тексты на русском, вынесены в ресурсы;
 - detekt не ругается на длину функций/строк.
@@ -658,16 +879,23 @@ Scope теста передаётся в конструктор (`TestScope.back
 
 **SP:** 2, **размер:** S
 
-Файлы: `GateApp.kt`, `GateAppLogTest.kt`, `webResources/update-sw.js`.
+Файлы: `GateApp.kt`, `GateStorage.kt`, `GateAppLogTest.kt`,
+`ChannelSelection.kt`, `ChannelSelectionTest.kt`, `webResources/update-sw.js`.
 
 Тесты:
 
 - `` `target resolved log contains channel and version without personal data`() ``;
-- `` `fallback log contains channel and reason without personal data`() ``.
+- `` `no version log contains channel without personal data`() ``;
+
+Отдельно в `ChannelSelectionTest`:
+
+- `` `falls back to default channel when nothing is allowed`() ``;
 
 Критерии приёмки:
 
 - логи не содержат email, `allowed`, `users`;
+- `ChannelSelection.select` не принимает и не использует последний известный канал;
+- при отсутствии таргета гейт показывает ошибку и не редиректит на `lastUrl`;
 - SW версии 5, кэш `gate-v5`;
 - сборки приложения не кэшируются;
 - `activate` удаляет `builds-v4` и другие старые кэши;
@@ -704,21 +932,27 @@ Scope теста передаётся в конструктор (`TestScope.back
    - найдена версия `1.5.0-Alpha.1`;
    - началась загрузка;
    - в настройках видна карточка с индикатором и этапами;
+   - в карточке версии показан актуальный канал `dev.canary`, а не `prod`;
    - после установки приложение перезапускается;
    - в настройках версия `1.5.0-Alpha.1`.
 6. Негативные проверки:
    - нет обновления → карточки нет, приложение работает;
-   - манифест недоступен → карточки нет, в логе тип ошибки;
-   - `prod` не опубликован и пользователь на `prod` → `Unavailable`, карточки нет.
+   - манифест недоступен → карточка «Ошибка обновления» с раскрывающимся блоком,
+     текст можно скопировать; в лог причина не пишется;
+   - ошибка на этапе загрузки/распаковки → та же карточка с деталями ошибки;
+   - `channels.json` недоступен или email неизвестен → канал `dev.canary` и обновление
+     проверяется по нему, а не по `prod`;
+   - `prod` не опубликован и пользователь на `prod` → приложение разлогинивает,
+     остаётся экран авторизации с «Нет доступной версии».
 
 ### 9.2. Web-гейт
 
 | Условие | Ожидаемое поведение |
 |---------|---------------------|
 | `selected = dev.canary`, canary опубликован | редирект на `.../1.5.1000/`, лог `Сборка: channel=dev.canary, version=1.5.1000` |
-| `selected = prod`, prod не опубликован | уведомление о фолбэке, редирект на `lastUrl`, лог с причиной |
-| `lastUrl` отсутствует | ошибка «Нет последней известной сборки», повтор по кнопке |
-| `lastUrl` указывает на удалённую версию | 404 на сервере — известное ограничение, см. раздел 12 |
+| `selected = prod`, prod не опубликован | ошибка «Нет доступной версии», повтор по кнопке, лог `[gate] Нет доступной версии: channel=prod` |
+| `channels.json` недоступен | `ChannelSelection` возвращает `DEFAULT_CHANNEL = dev.canary`; при наличии публикации — редирект на canary |
+| `selected`/`allowed` не опубликованы, но canary опубликован | ошибка «Нет доступной версии»: канал выбирается строго по настройкам, canary не подставляется |
 
 Дополнительно проверить в DevTools:
 
@@ -765,8 +999,9 @@ cd ../helpdesk-140
    актуальные `version`/`link`/`date`.
 2. Для пользователей, у которых `selected = "prod"`, либо опубликовать `prod`,
    либо изменить `channels.json` (`selected`/`allowed`).
-3. Не удалять предыдущую версию с сервера, пока все клиенты не обновятся: иначе
-   `lastUrl` в гейте приведёт к 404.
+3. Фолбэк на последнюю известную сборку убран, поэтому гейт больше не ведёт на
+   удалённую версию. Предыдущую версию всё же не стоит удалять до завершения
+   обновления клиентов — как минимум ради уже открытых вкладок.
 4. Проверить путь выкладки. `build.gradle.kts:208-212` формирует
    `helpdesk-app/channels-v2/...`, а живой манифест ссылается на
    `helpdesk-app/v2/channels/...`. Нужно убедиться, что CI/выкладка переписывает
@@ -784,11 +1019,15 @@ cd ../helpdesk-140
    обновления.
 2. **Один запуск проверки за процесс.** Повторный вход другим пользователем в том же
    процессе не запустит новую проверку. Следующая попытка — при следующем запуске.
-3. **Политика канала в гейте не меняется.** Пользователь с `selected = prod` останется
-   на `lastUrl`, пока `prod` не опубликован. Это задокументировано, но не исправлено
-   по решению владельца.
-4. **Удалённые старые сборки.** `lastUrl` может вести на 404; сервер должен хранить
-   предыдущую версию.
+3. **Жёсткая политика канала.** Канал выбирается строго по настройкам пользователя:
+   `selected` → все `allowed` → `DEFAULT_CHANNEL`. Canary не подставляется, если в
+   настройках его нет. Пока канал не опубликован, web видит ошибку, а JVM не пускает
+   пользователя дальше экрана авторизации — это сознательное следствие требования.
+4. **Ошибка «Нет доступной версии» при временном сбое.** Если манифест недоступен,
+   состояние — `Error`, и карточка показывает ошибку, а не разлогинивает. Разлогин
+   наступает только когда манифест прочитан, но подходящего таргета нет ни у одного
+   канала, включая `DEFAULT_CHANNEL`. Для неподдерживаемой ОС (`UNSUPPORTED_PLATFORM`)
+   вход тоже разрешён — это не случай «нет версии».
 5. **SW не кэширует сборки.** Офлайн-запуск приложения невозможен; кэшируется только
    страница гейта.
 6. **Карточка только в настройках.** Пока пользователь не откроет настройки, он не
@@ -821,13 +1060,20 @@ cd ../helpdesk-140
 - [ ] `AppUpdateService` доступен из `commonMain`, JVM-адаптер не протекает в web.
 - [ ] Проверка запускается после успешного входа и восстановления сессии.
 - [ ] При наличии обновления установка стартует автоматически.
-- [ ] В настройках есть карточка с бесконечным индикатором и текстом этапа.
-- [ ] Карточка скрыта, когда обновлений нет или проверка недоступна.
+- [ ] В настройках есть карточка с бесконечным индикатором и текстом этапа; процент
+      этапа сохранён в `InProgress.progress`.
+- [ ] При ошибке та же карточка показывает «Ошибка обновления», раскрывающийся блок
+      с очищенным текстом и кнопку копирования; в лог причина не пишется.
+- [ ] Карточка скрыта, когда обновлений нет или платформа не поддерживает обновления.
+- [ ] Канал в настройках берётся из серверных настроек пользователя, а не из `prod`.
+- [ ] Выбор канала — `selected → все allowed → DEFAULT_CHANNEL` без последнего
+      известного канала; при отсутствии публикации web показывает ошибку, JVM
+      разлогинивает и оставляет на экране авторизации с «Нет доступной версии».
 - [ ] Мёртвый `LaunchedEffect` в `main.kt` удалён.
-- [ ] В логах нет email и содержимого исключений.
+- [ ] В логах и в карточке нет email, токенов и содержимого исключений.
 - [ ] SW не кэширует сборки, старые кэши удаляются.
-- [ ] Гейт логирует канал и резолв таргета.
+- [ ] Гейт логирует канал и резолв таргета, не редиректит на `lastUrl`.
 - [ ] `allTests`, `detekt`, `help --warning-mode=fail` зелёные.
 - [ ] Ручной сценарий JVM-обновления пройден на реальной установке.
-- [ ] Ручной сценарий web-редиректа проверен для canary и prod-fallback.
+- [ ] Ручной сценарий web-редиректа проверен для canary и для ошибки при prod.
 - [ ] Бейдж покрытия обновлён.

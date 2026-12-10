@@ -26,6 +26,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import user.AccessLevel
+import user.UserAccess
 import user.UserData
 import user.UserRole
 import kotlin.test.Test
@@ -261,8 +262,7 @@ class AuthorizationImplTest {
             lastName = null,
             patronymic = null,
             email = "user@example.com",
-            accessLevel = AccessLevel.EMPLOYEE,
-            role = UserRole.NONE,
+            access = UserAccess(role = UserRole.EMPLOYEE, accessLevel = AccessLevel.EMPLOYEE),
             buildings = emptyList(),
             services = emptyList(),
         )

@@ -7,4 +7,20 @@
     <string name="settings_channel_rc">RC</string>
     <string name="settings_logout_btn">Выйти</string>
     <string name="settings_error_unknown">Не удалось выполнить операцию</string>
+    <string name="settings_update_title">Обновление</string>
+    <string name="settings_update_checking">Проверка обновлений…</string>
+    <string name="settings_update_downloading">Загрузка обновления…</string>
+    <string name="settings_update_verifying">Проверка файла обновления…</string>
+    <string name="settings_update_unpacking">Распаковка…</string>
+    <string name="settings_update_installing">Установка…</string>
+    <string name="settings_update_cleaning">Очистка временных файлов…</string>
+    <string name="settings_update_restarting">Перезапуск приложения…</string>
+    <string name="settings_update_restarting_in">Перезапуск через %1$d с</string>
+    <string name="settings_update_version">Версия %1$s</string>
+    <string name="settings_update_failed">Не удалось установить обновление. Повторим при следующем запуске</string>
+    <string name="settings_update_error_title">Ошибка обновления</string>
+    <string name="settings_update_check_failed">Не удалось проверить наличие обновлений</string>
+    <string name="settings_update_error_details">Подробности ошибки</string>
+    <string name="settings_update_error_copy">Копировать</string>
+    <string name="settings_update_error_unknown">Неизвестная ошибка этапа</string>
 </resources>

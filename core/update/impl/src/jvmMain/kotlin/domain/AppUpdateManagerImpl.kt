@@ -206,7 +206,7 @@ class AppUpdateManagerImpl(
      * Параллельно читает файл каналов (если известен email) и манифест.
      *
      * Ошибка каналов не прерывает проверку: возвращается `null`, и канал
-     * выбирается с fallback на prod. Ошибка манифеста сохраняется в [Result],
+     * выбирается с fallback на канал по умолчанию. Ошибка манифеста сохраняется в [Result],
      * чтобы попасть в состояние с причиной.
      */
     private suspend fun fetchInputs(
@@ -243,19 +243,25 @@ class AppUpdateManagerImpl(
     /**
      * Снимок каналов для UI.
      *
-     * При ошибке channels.json эффективный канал — prod, но последние
-     * известные allowed/selected остаются для отображения.
+     * При ошибке channels.json эффективный канал — канал по умолчанию,
+     * но последние известные allowed/selected остаются для отображения.
      */
     private fun resolveSnapshot(
         access: ChannelAccess?,
         email: String?,
-    ): ChannelAccessSnapshot = when {
-        access != null -> snapshotFrom(access, ChannelAccessSource.SERVER)
+    ): ChannelAccessSnapshot {
+        val defaultChannel = requireNotNull(
+            UpdateChannel.fromAlias(ChannelSelection.DEFAULT_CHANNEL),
+        ) { "Канал по умолчанию должен быть известен JVM-модели" }
 
-        email == null -> ChannelAccessSnapshot()
+        return when {
+            access != null -> snapshotFrom(access, ChannelAccessSource.SERVER)
 
-        else -> snapshotFrom(channelAccessStore.current(), ChannelAccessSource.FALLBACK)
-            .copy(current = UpdateChannel.PROD)
+            email == null -> ChannelAccessSnapshot(current = defaultChannel)
+
+            else -> snapshotFrom(channelAccessStore.current(), ChannelAccessSource.FALLBACK)
+                .copy(current = defaultChannel)
+        }
     }
 
     private fun snapshotFrom(
@@ -269,7 +275,7 @@ class AppUpdateManagerImpl(
         val current = when {
             selected != null && (allowed.isEmpty() || selected in allowed) -> selected
             allowed.isNotEmpty() -> allowed.first()
-            else -> UpdateChannel.PROD
+            else -> requireNotNull(UpdateChannel.fromAlias(ChannelSelection.DEFAULT_CHANNEL))
         }
 
         return ChannelAccessSnapshot(

@@ -1,7 +1,6 @@
-const SW_VERSION = 4;
-const BUILD_CACHE = 'builds-v4';
+const SW_VERSION = 5;
+const GATE_CACHE = 'gate-v5';
 const LEGACY_DB_NAME = 'app-updates';
-const BUILD_PATH_SEGMENT = '/channels/';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -16,9 +15,10 @@ self.addEventListener('activate', (event) => {
     );
 });
 
-// Миграция со старого SW: сборки больше не хранятся в IndexedDB —
-// приложение разворачивается на сервере в папку версии, а гейт только
-// делает редирект. Локальную базу удаляем, чужие/устаревшие кэши чистим.
+// Service Worker обслуживает только гейт (/helpdesk-app/pwa/).
+// Сборки приложения лежат вне его scope и никогда не кэшируются:
+// актуальную версию определяет серверный манифест перед каждым запуском.
+// Миграция со старого SW: удаляем локальную базу и старые кэши сборок.
 function cleanupLegacyState() {
     const deleteLegacyDb = new Promise((resolve) => {
         try {
@@ -33,7 +33,7 @@ function cleanupLegacyState() {
 
     const deleteStaleCaches = caches.keys()
         .then((keys) => Promise.all(
-            keys.filter((key) => key !== BUILD_CACHE).map((key) => caches.delete(key))
+            keys.filter((key) => key !== GATE_CACHE).map((key) => caches.delete(key))
         ))
         .catch(() => {});
 
@@ -46,46 +46,23 @@ self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
     if (url.origin !== self.location.origin) return;
 
-    // Навигация: всегда сеть (гейт и сборки отдаются с no-cache),
-    // офлайн — последняя успешно открытая страница.
+    // Только навигация на страницу гейта: сначала сеть, офлайн — кэш страницы.
+    // Остальные GET-запросы (манифест, channels.json, сборки) идут в сеть.
     if (event.request.mode === 'navigate') {
         event.respondWith(networkFirst(event.request));
-        return;
     }
-
-    // Сборки приложения (.../channels/канал/версия/...) неизменяемы:
-    // cache-first ускоряет повторные открытия и работает офлайн.
-    // Путь может быть вложенным (например /helpdesk-app/v2/channels/...),
-    // поэтому сравниваем не начало pathname, а наличие сегмента channels.
-    if (url.pathname.includes(BUILD_PATH_SEGMENT)) {
-        event.respondWith(cacheFirst(event.request));
-    }
-
-    // Остальное (сам гейт, манифест, channels.json, API) — мимо кэша.
 });
-
-async function cacheFirst(request) {
-    const cache = await caches.open(BUILD_CACHE);
-    const cached = await cache.match(normalizeKey(request));
-    if (cached) return cached;
-
-    const response = await fetch(request);
-    if (response && response.ok) {
-        await cache.put(normalizeKey(request), response.clone());
-    }
-    return response;
-}
 
 async function networkFirst(request) {
     try {
         const response = await fetch(request);
         if (response && response.ok) {
-            const cache = await caches.open(BUILD_CACHE);
+            const cache = await caches.open(GATE_CACHE);
             await cache.put(normalizeKey(request), response.clone());
         }
         return response;
     } catch (_) {
-        const cached = await caches.open(BUILD_CACHE)
+        const cached = await caches.open(GATE_CACHE)
             .then((cache) => cache.match(normalizeKey(request)));
         if (cached) return cached;
 
@@ -96,8 +73,6 @@ async function networkFirst(request) {
     }
 }
 
-// Ключ кэша без query-строки: параметры cache-busting не должны
-// плодить дубликаты одной и той же сборки.
 function normalizeKey(request) {
     const url = new URL(request.url);
     url.search = '';

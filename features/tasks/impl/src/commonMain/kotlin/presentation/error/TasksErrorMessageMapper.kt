@@ -4,6 +4,7 @@ import AppException
 import ErrorTextMapper
 import helpdesk_platform.features.tasks.impl.generated.resources.Res
 import helpdesk_platform.features.tasks.impl.generated.resources.allStringResources
+import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_action_failed
 import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_invalid_data
 import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_invalid_pagination
 import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_invalid_props
@@ -41,6 +42,8 @@ internal class TasksErrorMessageMapper : ErrorTextMapper {
         }
 
         return when (this) {
+            is AppException.TasksException.ActionFailed ->
+                Res.string.tasks_error_action_failed
             is AppException.TasksException.ListIncorrectPaginationProp ->
                 Res.string.tasks_error_invalid_pagination
             is AppException.TasksException -> Res.string.tasks_error_invalid_props

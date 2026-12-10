@@ -35,6 +35,7 @@ internal fun TaskDetailsContentExpanded(
     TaskDetailsScaffold(
         effect = effect,
         actions = actions,
+        availableActions = state.availableActions,
     ) { innerPadding ->
         Column(
             modifier = Modifier

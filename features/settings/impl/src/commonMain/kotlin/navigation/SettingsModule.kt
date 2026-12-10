@@ -5,6 +5,7 @@ import FeatureNavModule
 import LocalRootNavigator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import domain.AppUpdateService
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
@@ -25,7 +26,7 @@ class SettingsModule: FeatureNavModule {
     ): NavEntry<out NavKey> = NavEntry(key = key as SettingsScreenRoute) {
         val settingsScreenViewModel = SettingsScreenViewModel(
             appVersionProvider = koinInject(),
-            currentChannelProvider = koinInject(),
+            appUpdateService = koinInject<AppUpdateService>(),
             navigator = LocalRootNavigator.current,
             loginStrategy = koinInject(),
             authSession = koinInject(),

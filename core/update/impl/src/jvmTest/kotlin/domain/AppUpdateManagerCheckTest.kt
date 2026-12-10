@@ -36,8 +36,12 @@ import kotlin.test.assertTrue
  */
 class AppUpdateManagerCheckTest {
 
+    /** Эффективный канал, который берётся, когда настройки доступа не определены. */
+    private val defaultChannel: TypedChannel
+        get() = requireNotNull(TypedChannel.fromAlias(ChannelSelection.DEFAULT_CHANNEL))
+
     @Test
-    fun `falls back to prod when channels manifest is unavailable`() = runBlocking {
+    fun `falls back to default channel when channels file is unavailable`() = runBlocking {
         val manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002")
         val downloader = FakeUpdateDownloader(
             manifest = manifest,
@@ -48,23 +52,27 @@ class AppUpdateManagerCheckTest {
         manager.checkUpdate(email = "user@corp.ru")
 
         val state = assertIs<CheckUpdateState.Available>(manager.checkUpdateState.value)
-        assertEquals(TypedChannel.PROD, state.update.channel, "При ошибке каналов должен использоваться prod")
+        assertEquals(
+            defaultChannel,
+            state.update.channel,
+            "При ошибке каналов должен использоваться канал по умолчанию",
+        )
         assertEquals(
             ChannelAccessSource.FALLBACK,
             manager.channelAccessState.value.source,
             "Источник каналов должен быть помечен как fallback",
         )
         assertEquals(
-            TypedChannel.PROD,
+            defaultChannel,
             manager.channelAccessState.value.current,
-            "Эффективный канал должен быть prod",
+            "Эффективный канал должен совпадать с каналом по умолчанию",
         )
     }
 
     @Test
     fun `does not request channels when email is missing`() = runBlocking {
         val downloader = FakeUpdateDownloader(
-            manifest = manifestFor(prod = "0.1.1001"),
+            manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002"),
             channels = channels(),
         )
         val manager = createManager(downloader)
@@ -77,7 +85,11 @@ class AppUpdateManagerCheckTest {
             "При отсутствии email channels.json не должен запрашиваться",
         )
         assertIs<CheckUpdateState.Available>(manager.checkUpdateState.value)
-        assertEquals(TypedChannel.PROD, manager.channelAccessState.value.current, "Должен использоваться prod")
+        assertEquals(
+            defaultChannel,
+            manager.channelAccessState.value.current,
+            "Должен использоваться канал по умолчанию",
+        )
         assertEquals(
             ChannelAccessSource.FALLBACK,
             manager.channelAccessState.value.source,
@@ -88,7 +100,7 @@ class AppUpdateManagerCheckTest {
     @Test
     fun `does not request channels for blank email`() = runBlocking {
         val downloader = FakeUpdateDownloader(
-            manifest = manifestFor(prod = "0.1.1001"),
+            manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002"),
             channels = channels(),
         )
         val manager = createManager(downloader)
@@ -101,9 +113,9 @@ class AppUpdateManagerCheckTest {
             "Для пустого email channels.json не должен запрашиваться",
         )
         assertEquals(
-            TypedChannel.PROD,
+            defaultChannel,
             manager.channelAccessState.value.current,
-            "Для пустого email должен использоваться prod",
+            "Для пустого email должен использоваться канал по умолчанию",
         )
     }
 
@@ -114,7 +126,7 @@ class AppUpdateManagerCheckTest {
         }
         val manager = createManager(
             downloader = FakeUpdateDownloader(
-                manifest = manifestFor(prod = "0.1.1001"),
+                manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002"),
                 channels = channels(),
             ),
             store = store,
@@ -125,7 +137,11 @@ class AppUpdateManagerCheckTest {
         val snapshot = manager.channelAccessState.value
         assertEquals(emptyList(), snapshot.allowed, "Без email нельзя показывать сохранённые каналы")
         assertNull(snapshot.selected, "Без email нельзя показывать сохранённый выбранный канал")
-        assertEquals(TypedChannel.PROD, snapshot.current, "Без email эффективный канал — prod")
+        assertEquals(
+            defaultChannel,
+            snapshot.current,
+            "Без email эффективный канал — канал по умолчанию",
+        )
         assertEquals(ChannelAccessSource.FALLBACK, snapshot.source, "Источник должен быть fallback")
     }
 
@@ -202,7 +218,7 @@ class AppUpdateManagerCheckTest {
     }
 
     @Test
-    fun `uses prod when neither selected nor allowed are known`() = runBlocking {
+    fun `uses default channel when neither selected nor allowed are known`() = runBlocking {
         val manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002")
         val access = ChannelAccess(allowed = listOf("dev.unknown"), selected = "dev.unknown")
         val downloader = FakeUpdateDownloader(
@@ -214,7 +230,11 @@ class AppUpdateManagerCheckTest {
         manager.checkUpdate(email = "user@corp.ru")
 
         val state = assertIs<CheckUpdateState.Available>(manager.checkUpdateState.value)
-        assertEquals(TypedChannel.PROD, state.update.channel, "Неизвестные каналы должны приводить к prod")
+        assertEquals(
+            defaultChannel,
+            state.update.channel,
+            "Неизвестные каналы должны приводить к каналу по умолчанию",
+        )
     }
 
     @Test
@@ -241,7 +261,10 @@ class AppUpdateManagerCheckTest {
     @Test
     fun `reports unavailable when target is not published`() = runBlocking {
         val manifest = manifestFor(prod = null, canary = "0.1.1002")
-        val downloader = FakeUpdateDownloader(manifest = manifest, channels = channels())
+        val downloader = FakeUpdateDownloader(
+            manifest = manifest,
+            channels = channels(default = ChannelAccess(allowed = listOf("prod"), selected = "prod")),
+        )
         val manager = createManager(downloader)
 
         manager.checkUpdate(email = "user@corp.ru")
@@ -278,7 +301,7 @@ class AppUpdateManagerCheckTest {
     @Test
     fun `reports up to date when installed version is current or newer`() = runBlocking {
         listOf("0.1.1000", "0.0.1000").forEach { available ->
-            val manifest = manifestFor(prod = available)
+            val manifest = manifestFor(prod = available, canary = available)
             val manager = createManager(FakeUpdateDownloader(manifest = manifest, channels = channels()))
 
             manager.checkUpdate(email = "user@corp.ru")
@@ -313,7 +336,7 @@ class AppUpdateManagerCheckTest {
             "Причина ошибки манифеста должна сохраняться",
         )
         assertEquals(
-            TypedChannel.PROD,
+            defaultChannel,
             manager.channelAccessState.value.current,
             "Снимок каналов должен остаться доступным",
         )
@@ -321,7 +344,7 @@ class AppUpdateManagerCheckTest {
 
     @Test
     fun `reports error when target version is invalid`() = runBlocking {
-        val manifest = manifestFor(prod = "not-a-version")
+        val manifest = manifestFor(prod = "not-a-version", canary = "not-a-version")
         val manager = createManager(FakeUpdateDownloader(manifest = manifest, channels = channels()))
 
         manager.checkUpdate(email = "user@corp.ru")
@@ -344,7 +367,7 @@ class AppUpdateManagerCheckTest {
         val cause = IllegalStateException("version")
         val manager = createManager(
             downloader = FakeUpdateDownloader(
-                manifest = manifestFor(prod = "0.1.1001"),
+                manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1001"),
                 channels = channels(),
             ),
             versionProvider = object : AppVersionProvider {
@@ -371,7 +394,7 @@ class AppUpdateManagerCheckTest {
     fun `publishes terminal state before checkUpdate returns`() = runBlocking {
         val manager = createManager(
             FakeUpdateDownloader(
-                manifest = manifestFor(prod = "0.1.1001"),
+                manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002"),
                 channels = channels(),
             ),
         )
@@ -389,7 +412,7 @@ class AppUpdateManagerCheckTest {
     fun `does not reset terminal state to idle`() = runBlocking {
         val manager = createManager(
             FakeUpdateDownloader(
-                manifest = manifestFor(prod = "0.1.1001"),
+                manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002"),
                 channels = channels(),
             ),
         )
@@ -435,7 +458,7 @@ class AppUpdateManagerCheckTest {
     }
 
     @Test
-    fun `keeps last known channels on fallback but sets current to prod`() = runBlocking {
+    fun `keeps last known channels on fallback but sets current to default channel`() = runBlocking {
         val access = ChannelAccess(allowed = listOf("dev.canary"), selected = "dev.canary")
         val downloader = FakeUpdateDownloader(
             manifest = manifestFor(prod = "0.1.1001", canary = "0.1.1002"),
@@ -461,14 +484,18 @@ class AppUpdateManagerCheckTest {
         )
         assertEquals(TypedChannel.DEV_CANARY, snapshot.selected, "Выбранный канал должен сохраниться")
         assertEquals(
-            TypedChannel.PROD,
+            defaultChannel,
             snapshot.current,
-            "При fallback эффективный канал должен быть prod",
+            "При fallback эффективный канал должен совпадать с каналом по умолчанию",
         )
         assertEquals(ChannelAccessSource.FALLBACK, snapshot.source, "Источник должен быть fallback")
 
         val state = assertIs<CheckUpdateState.Available>(manager.checkUpdateState.value)
-        assertEquals(TypedChannel.PROD, state.update.channel, "Проверка должна идти по prod")
+        assertEquals(
+            defaultChannel,
+            state.update.channel,
+            "Проверка должна идти по каналу по умолчанию",
+        )
         assertTrue(
             state.update.version > "0.1.1000".normalizeFromTechnical(),
             "Версия обновления должна быть новее установленной",

@@ -5,6 +5,8 @@ import AuthResponse
 import Authorization
 import ErrorTextMapper
 import auth.AuthData
+import domain.AppUpdateService
+import domain.UpdateCheckOutcome
 import dev.mokkery.MockMode.autoUnit
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -236,14 +238,162 @@ internal class AuthorizationScreenViewModelTest {
         verify(not) { navigator.navigateAndClearBackStack(any()) }
     }
 
+    @Test
+    fun `starts update check after successful login`(): TestResult = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val appUpdateService = continuingUpdateService()
+
+        createViewModel(
+            navigator = mock<AppNavigator>(autoUnit),
+            authorizer = mock<Authorization>(autoUnit) {
+                every { getAutoLogin() } returns false
+                everySuspend { fetchUserData(EMAIL) } returns userData
+            },
+            loginStrategy = mock<LoginStrategy> {
+                every { mode } returns LoginMode.Credentials
+                everySuspend { authorize(credentials) } returns authResponse
+            },
+            appUpdateService = appUpdateService,
+        ).sendIntent(AuthorizationScreenIntent.Authorize(credentials, autoLogin = true))
+        runCurrent()
+
+        verifySuspend(exactly(1)) { appUpdateService.onAuthorized(EMAIL) }
+    }
+
+    @Test
+    fun `does not start update check when login fails`(): TestResult = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val appUpdateService = continuingUpdateService()
+
+        createViewModel(
+            navigator = mock<AppNavigator>(autoUnit),
+            authorizer = mock<Authorization>(autoUnit) {
+                every { getAutoLogin() } returns false
+                everySuspend { fetchUserData(EMAIL) } calls { error("network") }
+            },
+            loginStrategy = mock<LoginStrategy> {
+                every { mode } returns LoginMode.Credentials
+                everySuspend { authorize(credentials) } returns authResponse
+            },
+            appUpdateService = appUpdateService,
+        ).sendIntent(AuthorizationScreenIntent.Authorize(credentials, autoLogin = true))
+        runCurrent()
+
+        verifySuspend(not) { appUpdateService.onAuthorized(any()) }
+    }
+
+    @Test
+    fun `starts update check after session restore`(): TestResult = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val appUpdateService = continuingUpdateService()
+
+        createViewModel(
+            navigator = mock<AppNavigator>(autoUnit),
+            authorizer = mock<Authorization>(autoUnit) {
+                every { getAutoLogin() } returns true
+                everySuspend { restoreAuthState() } returns true
+                every { getUserData() } returns userData
+            },
+            loginStrategy = mock<LoginStrategy> {
+                every { mode } returns LoginMode.Credentials
+            },
+            appUpdateService = appUpdateService,
+        )
+        runCurrent()
+
+        verifySuspend(exactly(1)) { appUpdateService.onAuthorized(EMAIL) }
+    }
+
+    @Test
+    fun `does not start update check when session restore fails`(): TestResult = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val appUpdateService = continuingUpdateService()
+
+        createViewModel(
+            navigator = mock<AppNavigator>(autoUnit),
+            authorizer = mock<Authorization>(autoUnit) {
+                every { getAutoLogin() } returns true
+                everySuspend { restoreAuthState() } returns false
+            },
+            loginStrategy = mock<LoginStrategy> {
+                every { mode } returns LoginMode.Credentials
+            },
+            appUpdateService = appUpdateService,
+        )
+        runCurrent()
+
+        verifySuspend(not) { appUpdateService.onAuthorized(any()) }
+    }
+
+    @Test
+    fun `logs out and stays on auth screen when no version is available`(): TestResult = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val appUpdateService = mock<AppUpdateService>(autoUnit) {
+            everySuspend { onAuthorized(any()) } returns UpdateCheckOutcome.NoVersionAvailable
+        }
+        val authorizer = mock<Authorization>(autoUnit) {
+            every { getAutoLogin() } returns false
+            everySuspend { fetchUserData(EMAIL) } returns userData
+        }
+        val navigator = mock<AppNavigator>(autoUnit)
+
+        val viewModel = createViewModel(
+            navigator = navigator,
+            authorizer = authorizer,
+            loginStrategy = mock<LoginStrategy> {
+                every { mode } returns LoginMode.Credentials
+                everySuspend { authorize(credentials) } returns authResponse
+            },
+            appUpdateService = appUpdateService,
+        )
+
+        viewModel.sendIntent(AuthorizationScreenIntent.Authorize(credentials, autoLogin = true))
+        runCurrent()
+
+        verify { authorizer.clearAuthState() }
+        verify(not) { navigator.navigateAndClearBackStack(any()) }
+        assertFalse(viewModel.uiState.value.inProgress, "Форма входа должна быть доступна")
+    }
+
+    @Test
+    fun `keeps navigation when the update check succeeds`(): TestResult = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val navigator = mock<AppNavigator>(autoUnit)
+
+        createViewModel(
+            navigator = navigator,
+            authorizer = mock<Authorization>(autoUnit) {
+                every { getAutoLogin() } returns false
+                everySuspend { fetchUserData(EMAIL) } returns userData
+            },
+            loginStrategy = mock<LoginStrategy> {
+                every { mode } returns LoginMode.Credentials
+                everySuspend { authorize(credentials) } returns authResponse
+            },
+            appUpdateService = continuingUpdateService(),
+        ).sendIntent(AuthorizationScreenIntent.Authorize(credentials, autoLogin = true))
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        verify(exactly(1)) { navigator.navigateAndClearBackStack(TasksPageRoute) }
+    }
+
+    private fun continuingUpdateService(): AppUpdateService = mock<AppUpdateService>(autoUnit) {
+        everySuspend { onAuthorized(any()) } returns UpdateCheckOutcome.Continue
+    }
+
     private fun createViewModel(
         navigator: AppNavigator,
         authorizer: Authorization,
         loginStrategy: LoginStrategy,
+        appUpdateService: AppUpdateService = mock<AppUpdateService>(autoUnit) {
+            everySuspend { onAuthorized(any()) } returns UpdateCheckOutcome.Continue
+        },
     ) = AuthorizationScreenViewModel(
         navigator = navigator,
         authorizer = authorizer,
         loginStrategy = loginStrategy,
+        appUpdateService = appUpdateService,
         errorTextMapper = mock<ErrorTextMapper>(autoUnit) {
             everySuspend { map(any<Throwable>()) } returns RESTORE_FAILED
             everySuspend { map(any<String>()) } returns AUTHORIZATION_ERROR

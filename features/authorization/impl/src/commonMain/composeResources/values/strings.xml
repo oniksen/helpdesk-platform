@@ -11,4 +11,5 @@
     <string name="auth_error_restore_failed">Не удалось восстановить сессию</string>
     <string name="auth_error_result">Ошибка авторизации. Повторите снова</string>
     <string name="auth_error_unknown">Не удалось выполнить авторизацию</string>
+    <string name="auth_error_no_version">Нет доступной версии</string>
 </resources>

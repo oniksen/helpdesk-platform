@@ -3,6 +3,7 @@ package navigation
 import AppNavigator
 import AuthorizationScreenRoute
 import RootNavModule
+import domain.AppUpdateService
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.modules.SerializersModule
@@ -29,6 +30,7 @@ class AuthorizationScreenModule : RootNavModule {
             navigator = navigator,
             authorizer = koinInject(),
             loginStrategy = koinInject(),
+            appUpdateService = koinInject<AppUpdateService>(),
             errorTextMapper = AuthorizationErrorMessageMapper(),
         )
 

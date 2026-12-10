@@ -2,6 +2,7 @@ package presentation.error
 
 import AppException
 import helpdesk_platform.features.tasks.impl.generated.resources.Res
+import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_action_failed
 import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_invalid_data
 import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_invalid_pagination
 import helpdesk_platform.features.tasks.impl.generated.resources.tasks_error_invalid_props
@@ -28,6 +29,8 @@ internal class TasksErrorMessageMapperTest {
             AppException.TasksException.ListIncorrectProp() to Res.string.tasks_error_invalid_props,
             AppException.TasksException.ListIncorrectPaginationProp() to
                 Res.string.tasks_error_invalid_pagination,
+            AppException.TasksException.ActionFailed("unknown_task") to
+                Res.string.tasks_error_action_failed,
             AppException.ValidationError.MappingFailed("field") to Res.string.tasks_error_invalid_data,
             AppException.Unknown(IllegalStateException("boom")) to Res.string.tasks_error_unknown,
         )

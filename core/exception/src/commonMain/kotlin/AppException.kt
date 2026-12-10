@@ -175,6 +175,17 @@ sealed class AppException(
             message: String? = "Один из обязательных параметров не указан или равен нулю.",
             userMessageKey: String? = null
         ) : TasksException(message = message, userMessageKey = userMessageKey)
+
+        /**
+         * Сервер отклонил действие над задачей.
+         *
+         * @property code Код причины из ответа сервера (например, "unknown_task").
+         */
+        class ActionFailed(
+            val code: String?,
+            message: String? = "Не удалось выполнить действие: $code",
+            userMessageKey: String? = null
+        ) : TasksException(message = message, userMessageKey = userMessageKey)
     }
 
     class Unknown(

@@ -28,6 +28,7 @@ internal fun TaskDetailsContentCompact(
     TaskDetailsScaffold(
         effect = effect,
         actions = actions,
+        availableActions = state.availableActions,
     ) { innerPadding ->
         Column(
             modifier = Modifier

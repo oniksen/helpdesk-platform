@@ -124,6 +124,7 @@ internal fun TaskDetailsPage(taskDetailsViewModel: TaskDetailsViewModel) {
 internal fun TaskDetailsScaffold(
     effect: SharedFlow<TaskDetailsEffect>,
     actions: TaskDetailsActions,
+    availableActions: List<TaskAction> = emptyList(),
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -161,6 +162,7 @@ internal fun TaskDetailsScaffold(
                 expanded = actionsExpanded,
                 onExpandedChange = { actionsExpanded = it },
                 onAction = actions.onAction,
+                availableActions = availableActions,
             )
         },
     ) { innerPadding ->
@@ -302,8 +304,8 @@ internal fun TaskDetailsHeader(
                 onClick = actions.onOpenDiscussion,
             )
             CompleteButton(
-                enabled = details != null,
-                onClick = { actions.onAction(TaskAction.Complete) },
+                enabled = details != null && TaskAction.Close in state.availableActions,
+                onClick = { actions.onAction(TaskAction.Close) },
             )
         }
         details?.let { TaskDetailsHeaderTitle(title = it.title) }

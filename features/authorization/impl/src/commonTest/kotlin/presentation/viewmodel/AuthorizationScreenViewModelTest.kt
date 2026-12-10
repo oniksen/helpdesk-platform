@@ -32,6 +32,7 @@ import login.LoginMode
 import login.LoginStrategy
 import navigation.TasksPageRoute
 import user.AccessLevel
+import user.UserAccess
 import user.UserData
 import user.UserRole
 import kotlin.test.AfterTest
@@ -273,8 +274,7 @@ internal class AuthorizationScreenViewModelTest {
             lastName = null,
             patronymic = null,
             email = EMAIL,
-            accessLevel = AccessLevel.EMPLOYEE,
-            role = UserRole.NONE,
+            access = UserAccess(role = UserRole.EMPLOYEE, accessLevel = AccessLevel.EMPLOYEE),
             buildings = emptyList(),
             services = emptyList(),
         )

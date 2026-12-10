@@ -27,6 +27,7 @@ import domain.model.ServiceUser
 import domain.model.Statuses
 import domain.model.TaskCounters
 import domain.model.TaskDetails
+import domain.model.TaskAction
 import domain.model.TaskTimelineStep
 import domain.model.TaskTimelineStepState
 import domain.model.TasksMeta
@@ -204,6 +205,7 @@ internal class TaskDetailsContentTest {
         assignee = assignee,
         serviceUsers = listOf(ASSIGNEE),
         timeline = TIMELINE,
+        availableActions = listOf(TaskAction.Escalate),
     )
 
     private companion object {
